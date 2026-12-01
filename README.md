@@ -67,11 +67,13 @@ PDF（分页与预览逐像素一致）、文字版 PDF（矢量可搜索，ATS 
 ## 测试
 
 ```bash
-npm run verify:mobile     # 触屏交互与视口
-node scripts/verify_pdf_real.cjs   # 真实 PDF 逐页像素验证
+npm run verify:all     # 全部 110 项（约 5 分钟）
+npm run verify:mobile  # 只跑触屏交互
 ```
 
-`scripts/verify_*.cjs` 共 8 套、90 项断言，覆盖触屏交互、弹窗安全区、PDF 分页、智能一页稳定性、AI 重试与密钥加密。涉及导出质量的用例会**抓取真实 PDF 并逐页扫描像素**——只看预览截图会漏掉切片阶段的错误。
+`scripts/verify_*.cjs` 共 10 套、110 项断言，覆盖触屏交互、弹窗安全区、PDF 分页、智能一页稳定性、AI 重试与密钥加密。涉及导出质量的用例会**抓取真实 PDF 并逐页扫描像素**——只看预览截图会漏掉切片阶段的错误。
+
+每个脚本自带静态服务，无需先启动 dev server。
 
 ---
 

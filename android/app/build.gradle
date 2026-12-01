@@ -63,6 +63,14 @@ android {
         resValues false
         shaders false
     }
+    /* Java 源文件含中文注释（MoliWebView / MainActivity 都有大量说明），
+       必须显式声明 UTF-8。仅依赖 gradle.properties 的 -Dfile.encoding
+       在部分环境（CI、他人机器、不同 JDK 默认字符集）下会编译失败或产生乱码常量。 */
+    compileOptions {
+        encoding = 'UTF-8'
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 }
 
 repositories {

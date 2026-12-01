@@ -171,8 +171,38 @@ function readPageMargins(el: HTMLElement): { top: number; bottom: number } {
  * @param paperEl 纸张元素（.resume-paper）。祖先可带 transform 缩放，
  *                内部按「纸张自身布局宽」自动换算回纸内坐标。
  * @param opts.height 纸张可视高度（CSS px）；缺省取当前渲染高度。
+ *
+ * ⚠️ 本函数会**临时改写内容层的 transform**（为了拿到未缩放的布局坐标），
+ * 因此必须保证任何路径下都能还原——否则渲染层会永久丢失缩放，
+ * 表现为「预览突然塌成一页原始尺寸」。
+ * 用 try/finally 包住真正的实现，而不是在每个 return 前各自还原
+ * （那样中途抛异常就会漏还原）。
  */
 export function planPageBreaks(
+  paperEl: HTMLElement,
+  opts: { pageHeight?: number; height?: number } = {}
+): PagePlan {
+  const scaleLayer = paperEl.querySelector<HTMLElement>('.rs-scale-layer')
+  const savedTransform = scaleLayer ? scaleLayer.style.transform : ''
+  const savedWidth = scaleLayer ? scaleLayer.style.width : ''
+  if (scaleLayer) {
+    scaleLayer.style.transform = 'none'
+    scaleLayer.style.width = ''
+    /* 强制同步重排，确保下面所有 getBoundingClientRect 读到的是未缩放布局 */
+    void scaleLayer.offsetHeight
+  }
+  try {
+    return planPageBreaksImpl(paperEl, opts)
+  } finally {
+    if (scaleLayer) {
+      scaleLayer.style.transform = savedTransform
+      scaleLayer.style.width = savedWidth
+    }
+  }
+}
+
+/** planPageBreaks 的实际实现（不含 DOM 还原职责，由外层 finally 保证） */
+function planPageBreaksImpl(
   paperEl: HTMLElement,
   opts: { pageHeight?: number; height?: number } = {}
 ): PagePlan {
@@ -192,16 +222,9 @@ export function planPageBreaks(
      处理：临时把内容层的 transform 清掉再测量，测完立即还原。
      这比"换算坐标系"更可靠——横幅缩放、嵌套 transform、transform-origin
      都会让纯数学换算出错，而直接看真实布局则没有歧义。
-     测量是同步的（同一个 task 内完成），不会引发可见闪烁。 */
-  const scaleLayer = paperEl.querySelector<HTMLElement>('.rs-scale-layer')
-  const savedTransform = scaleLayer ? scaleLayer.style.transform : ''
-  const savedWidth = scaleLayer ? scaleLayer.style.width : ''
-  if (scaleLayer) {
-    scaleLayer.style.transform = 'none'
-    scaleLayer.style.width = ''
-    // 强制同步重排，确保下面所有 getBoundingClientRect 读到的是未缩放布局
-    void scaleLayer.offsetHeight
-  }
+     测量是同步的（同一个 task 内完成），不会引发可见闪烁。
+     注：transform 的临时改写与还原统一由外层 planPageBreaks 的 try/finally 负责，
+     这里（planPageBreaksImpl）不要碰它，避免两处还原互相覆盖。 */
 
   const toLocal = (clientY: number) => (clientY - origin.top) / (k || 1)
 
@@ -324,10 +347,6 @@ export function planPageBreaks(
   /* 单页：整份内容就是第一页，不做任何切片。
      判据用**真实内容高度**而非纸张高度（后者被 minHeight 撑到一页） */
   if (contentHeight <= pageHeight + pageTailEpsilon(pageHeight) || !intervals.length) {
-    if (scaleLayer) {
-      scaleLayer.style.transform = savedTransform
-      scaleLayer.style.width = savedWidth
-    }
     return {
       pages: [{ from: 0, to: contentHeight, top: 0, first: true }],
       breaks: [],
@@ -441,11 +460,7 @@ export function planPageBreaks(
     })
   }
 
-  /* 还原智能一页的压缩层样式（测量期间被临时清掉） */
-  if (scaleLayer) {
-    scaleLayer.style.transform = savedTransform
-    scaleLayer.style.width = savedWidth
-  }
+  /* 注：内容层 transform 的还原由外层 planPageBreaks 的 finally 负责 */
 
   /* 诊断出口：便于定位「第一页没占满」这类分页问题（成本可忽略） */
   ;(globalThis as unknown as { __moliPag?: unknown }).__moliPag = {

@@ -178,8 +178,9 @@ npm run verify:mobile
 ```
 
 Playwright + Pixel 7 触屏模拟（`hasTouch: true` 才会命中 `@media (hover:none)`）。
+每个脚本自带静态服务，**无需先启动 dev server**。
 
-八套测试合计 **90 项**：
+十套测试合计 **110 项**：
 
 | 脚本 | 覆盖 | 项数 |
 |---|---|---|
@@ -187,10 +188,12 @@ Playwright + Pixel 7 触屏模拟（`hasTouch: true` 才会命中 `@media (hover
 | `verify_overlays` | 五种弹窗的安全区定位 | 16 |
 | `verify_thinking` | 思考模式开关与请求体 | 14 |
 | `verify_porcelain` | 证件照入口、AI 预设 | 19 |
+| `verify_export` | 截图完整性、底部墨迹检测 | 13 |
+| `verify_v13` | AI 重试、Key 加密、编辑区宽度 | 11 |
+| `verify_pdf_real` | 真实 PDF 逐页像素验证 | 7 |
+| `verify_smart` | 智能一页不生效与抽搐 | 7 |
 | `verify_templates` | 模板×填充率边界扫描 | 3 |
 | `verify_hr` | 分割线场景的末行截断 | 2 |
-| `verify_v13` | AI 重试、Key 加密、编辑区宽度 | 11 |
-| `verify_smart` | 智能一页不生效与抽搐 | 7 |
 
 其中 `verify_pdf_real` / `verify_templates` / `verify_hr` 会**抓取真实 PDF 并逐页扫描像素**，
 是「末行截断」类问题的唯一可靠验证方式（只看预览截图会漏掉切片阶段的错误）。
