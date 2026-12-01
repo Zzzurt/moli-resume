@@ -18,6 +18,7 @@ import {
   Keyboard,
   History,
   Pencil,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -78,6 +79,10 @@ interface AppHeaderProps {
   /** 打开历史版本 / 快捷键帮助 */
   onHistory?: () => void
   onShortcuts?: () => void
+  /** 打开证件照设置（手机端「编辑」标签下没有预览，需要独立入口） */
+  onPhoto?: () => void
+  /** 是否已有证件照（用于菜单文案：上传 / 更换） */
+  hasPhoto?: boolean
 }
 
 /** 主题色色板（预设 + 自定义）：桌面下拉与窄屏「更多」菜单共用同一份交互 */
@@ -146,6 +151,8 @@ export function AppHeader({
   accentColor,
   onHistory,
   onShortcuts,
+  onPhoto,
+  hasPhoto,
 }: AppHeaderProps) {
   const navigate = useNavigate()
   const { theme, toggleTheme, settings, update } = useSettings()
@@ -158,6 +165,13 @@ export function AppHeader({
   /** 文件类操作：桌面下拉与窄屏「更多」共用 */
   const fileItems = (
     <>
+      {/* 证件照：手机默认停在「编辑」标签，纸张上的照片入口看不到，
+          必须在这里给一个不依赖预览的入口 */}
+      {onPhoto && (
+        <DropdownMenuItem onClick={onPhoto}>
+          <ImageIcon className="size-4" /> {hasPhoto ? '更换证件照' : '上传证件照'}
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem onClick={onImportMd}>
         <FileUp className="size-4" />
         {compact ? '导入 .md（覆盖内容）' : '导入 .md（覆盖当前内容）'}
@@ -195,7 +209,11 @@ export function AppHeader({
 
   return (
     <TooltipProvider delayDuration={400}>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-2 sm:px-3">
+      <header
+        /* 高度 = 原内容高度 + 状态栏安全区，padding 只加在上方：
+           若只加 padding-top 而不改 height，border-box 会把 48px 内容区压扁 */
+        className="flex h-[calc(3rem_+_var(--safe-top))] shrink-0 items-center gap-2 border-b bg-background px-2 pt-[var(--safe-top)] sm:px-3"
+      >
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -245,7 +263,7 @@ export function AppHeader({
                     <MoreHorizontal className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-[75vh] w-64 overflow-auto">
+                <DropdownMenuContent align="end" className="safe-max-h-menu w-64 overflow-auto">
                   <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                     模板与排版
                   </DropdownMenuLabel>

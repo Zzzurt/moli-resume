@@ -44,6 +44,19 @@ export interface AppSettings {
   aiProfiles?: AiProfile[]
   /** 当前启用的 AI 配置档 id */
   activeProfileId?: string
+  /**
+   * 是否启用模型思考模式（DeepSeek V4 等推理模型专用）。
+   *
+   * 默认 false：简历润色/精简这类改写任务不需要长思维链，
+   * 关掉后响应明显更快、也不为思维链 token 付费。
+   * 需要更强推理（如复杂 JD 匹配分析）时可打开。
+   */
+  aiThinking?: boolean
+  /**
+   * 思考强度（仅思考模式开启时生效）。
+   * low 更快更省；high 是 DeepSeek 默认；max 最强但最慢。
+   */
+  aiReasoningEffort?: 'low' | 'high' | 'max'
   /** 编辑器/预览 分栏占比（左侧，0-1） */
   splitRatio: number
   /** 智能一页：内容超一页时自动缩放至恰好一页 */
@@ -147,10 +160,17 @@ export const TEMPLATES: {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
-  // OpenAI 兼容网关，默认指向通义千问官方 DashScope 兼容端点
-  aiBaseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+  /* OpenAI 兼容网关。默认指向 DeepSeek 官方端点与最新主力模型
+     （V4.1 Flash，1M 上下文，支持思考模式）。
+     旧模型名 deepseek-chat / deepseek-reasoner 已下线，不要再用。
+     设置页还提供「快速选择服务商」可一键切到 V4 Pro 或通义千问。 */
+  aiBaseUrl: 'https://api.deepseek.com',
   aiApiKey: '',
-  aiModel: 'qwen-plus',
+  aiModel: 'deepseek-flash',
+  /* 简历改写任务不需要长思维链：默认关闭思考模式，
+     响应更快、不产生思维链 token 费用。需要更强推理可在设置里打开。 */
+  aiThinking: false,
+  aiReasoningEffort: 'high',
   aiProfiles: [],
   splitRatio: 0.42,
   smartOnePage: true,

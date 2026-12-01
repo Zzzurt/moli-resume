@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { AppSettings, Resume, TemplateId } from '@/types'
 import { DEFAULT_SETTINGS, TEMPLATES } from '@/types'
+import { decryptSecret, encryptSecret, isEncrypted } from '@/lib/secret'
 
 class ResumeDB extends Dexie {
   resumes!: Table<Resume, number>
@@ -54,9 +55,47 @@ export async function listSnapshots(resumeId: number): Promise<ResumeSnapshot[]>
 
 /* ---------- 设置读写 ---------- */
 
+/** 需要加密落盘的字段（其余设置保持明文，便于调试与迁移） */
+const SECRET_KEYS = new Set(['aiApiKey'])
+
+/** 设备密钥的读写（由 secret.ts 使用，存在同一张 settings 表里） */
+async function getDeviceKey(): Promise<string | null> {
+  const row = await db.settings.get('__deviceKey')
+  return typeof row?.value === 'string' ? row.value : null
+}
+async function setDeviceKey(v: string): Promise<void> {
+  await db.settings.put({ key: '__deviceKey', value: v })
+}
+
 export async function loadSettings(): Promise<AppSettings> {
   const rows = await db.settings.toArray()
-  const stored = Object.fromEntries(rows.map((r) => [r.key, r.value]))
+  const stored: Record<string, unknown> = {}
+  for (const r of rows) {
+    // 设备密钥不是给业务用的，别泄漏到 settings 对象里
+    if (r.key === '__deviceKey') continue
+    if (SECRET_KEYS.has(r.key) && typeof r.value === 'string') {
+      stored[r.key] = await decryptSecret(r.value, getDeviceKey)
+    } else if (r.key === 'aiProfiles' && Array.isArray(r.value)) {
+      /* 配置档内的 apiKey 是加密存的，解回明文供 UI 使用 */
+      stored[r.key] = await Promise.all(
+        (r.value as { apiKey?: string }[]).map(async (p) => {
+          if (!p?.apiKey) return p
+          return { ...p, apiKey: await decryptSecret(p.apiKey, getDeviceKey) }
+        })
+      )
+    } else {
+      stored[r.key] = r.value
+    }
+  }
+
+  /* 旧数据迁移：若发现明文 Key（非 enc:v1: 前缀），立即重新加密存回。
+     这样老用户升级后不需要手动重填，Key 也自动变成密文。 */
+  const rawKey = rows.find((r) => r.key === 'aiApiKey')?.value
+  if (typeof rawKey === 'string' && rawKey && !isEncrypted(rawKey)) {
+    const enc = await encryptSecret(rawKey, getDeviceKey, setDeviceKey)
+    if (enc !== rawKey) await db.settings.put({ key: 'aiApiKey', value: enc })
+  }
+
   return { ...DEFAULT_SETTINGS, ...(stored as Partial<AppSettings>) }
 }
 
@@ -64,7 +103,21 @@ export async function saveSetting<K extends keyof AppSettings>(
   key: K,
   value: AppSettings[K]
 ): Promise<void> {
-  await db.settings.put({ key, value })
+  let toStore: unknown = value
+  if (SECRET_KEYS.has(key as string) && typeof value === 'string') {
+    toStore = await encryptSecret(value, getDeviceKey, setDeviceKey)
+  } else if (key === 'aiProfiles' && Array.isArray(value)) {
+    /* 配置档里每个 apiKey 也是密钥：不能在 IndexedDB 里留明文。
+       逐个加密后再整体写入；读取时在 loadSettings 里逆操作。 */
+    toStore = await Promise.all(
+      (value as AppSettings['aiProfiles'] & object[]).map(async (p) => {
+        const profile = p as { apiKey?: string }
+        if (!profile?.apiKey) return p
+        return { ...p, apiKey: await encryptSecret(profile.apiKey, getDeviceKey, setDeviceKey) }
+      })
+    )
+  }
+  await db.settings.put({ key: key as string, value: toStore })
 }
 
 /* ---------- 简历 CRUD ---------- */

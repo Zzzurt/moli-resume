@@ -9,7 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const pub = path.resolve(here, '..', 'public')
 const svg = readFileSync(path.join(pub, 'icon.svg'), 'utf8')
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ channel: 'msedge' })
 for (const [size, out] of [
   [512, 'icon-512.png'],
   [192, 'icon-192.png'],

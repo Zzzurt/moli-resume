@@ -9,6 +9,7 @@ import { docToMarkdown } from '@/lib/editorSetup'
 import { downloadFile, pickTextFile, titleFromFilename } from '@/lib/fileIO'
 import { TiptapEditor, type EditorHandle, type DocRange } from '@/components/editor/TiptapEditor'
 import { Preview } from '@/components/preview/Preview'
+import { PhotoDialog } from '@/components/preview/PhotoDialog'
 import { Resizer } from '@/components/layout/Resizer'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/button'
@@ -343,10 +344,14 @@ export function EditorPage() {
   }
 
   /* ---------- .md 导入导出 ---------- */
-  const handleExportMd = () => {
+  const handleExportMd = async () => {
     const md = editorHandleRef.current?.getMarkdown() ?? ''
-    downloadFile(md, `${title.trim() || 'resume'}.md`, 'text/markdown')
-    toast.success('Markdown 已导出')
+    try {
+      const r = await downloadFile(md, `${title.trim() || 'resume'}.md`, 'text/markdown')
+      toast.success(r.via === 'native' ? 'Markdown 已保存，可在此分享' : 'Markdown 已导出')
+    } catch (e) {
+      toast.error(`导出失败：${e instanceof Error ? e.message : '未知错误'}`)
+    }
   }
 
   /* ---------- 文字版 PDF（打印对话框，矢量文字可复制/可搜索） ---------- */
@@ -388,6 +393,9 @@ export function EditorPage() {
   }
 
   /* ---------- 证件照 ---------- */
+  /** 证件照设置弹窗：手机「编辑」标签下没有预览纸张，需要独立入口 */
+  const [photoDialogOpen, setPhotoDialogOpen] = useState(false)
+
   const handlePhotoChange = useCallback(
     (p: string | undefined) => {
       setPhoto(p)
@@ -461,7 +469,7 @@ export function EditorPage() {
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="app-shell flex h-full flex-col">
       <AppHeader
         title={title}
         onTitleChange={handleTitleChange}
@@ -480,6 +488,8 @@ export function EditorPage() {
         accentColor={settings.accentColor}
         onHistory={() => setHistoryOpen(true)}
         onShortcuts={() => setShortcutsOpen(true)}
+        onPhoto={() => setPhotoDialogOpen(true)}
+        hasPhoto={!!photo}
       />
 
       {/* 导出进度：3 步（渲染 → 生成 → 写入），只在导出期间出现，不常驻占高 */}
@@ -505,8 +515,7 @@ export function EditorPage() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* 窄屏：编辑/预览标签页切换（lg 及以上隐藏） */}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">        {/* 窄屏：编辑/预览标签页切换（lg 及以上隐藏） */}
         {isNarrow && (
           <div
             role="tablist"
@@ -540,7 +549,14 @@ export function EditorPage() {
         )}
 
         <div
-          className={cn('min-w-0', isNarrow && mobileView !== 'edit' && 'hidden')}
+          className={cn(
+            'min-w-0',
+            /* 窄屏：必须是 flex 子项且 min-h-0，否则 h-full 逐级失效，
+               编辑区被压成 0 高且无法滚动（手机上表现为「编辑页划不动」）。
+               宽屏时宽度由内联 style 的百分比控制，不参与 flex 伸缩。 */
+            isNarrow ? 'flex min-h-0 flex-1 flex-col' : '',
+            isNarrow && mobileView !== 'edit' && 'hidden'
+          )}
           style={{ width: isNarrow ? '100%' : `${editorRatio * 100}%` }}
         >
           {initialContent !== null && (
@@ -582,8 +598,16 @@ export function EditorPage() {
 
         {!isNarrow && <Resizer ratio={editorRatio} onResize={handleResize} />}
 
-        {/* 预览面板：宽屏始终显示；窄屏仅「预览」标签下显示 */}
-        <div className={cn('min-w-0 flex-1 py-6', isNarrow && mobileView !== 'preview' && 'hidden')}>
+        {/* 预览面板：宽屏始终显示；窄屏仅「预览」标签下显示。
+            窄屏必须是 flex 子项 + min-h-0：否则 h-full 高度链断裂，
+            Preview 内部的 overflow-auto 拿不到确定高度 → 预览无法上下滚动。 */}
+        <div
+          className={cn(
+            'min-w-0',
+            isNarrow ? 'flex min-h-0 flex-1 flex-col' : 'flex-1 py-6',
+            isNarrow && mobileView !== 'preview' && 'hidden'
+          )}
+        >
           <Preview
             content={docJson ?? ''}
             template={template}
@@ -607,6 +631,19 @@ export function EditorPage() {
           />
         </div>
       </div>
+      {/* 底部安全区：导航栏/手势条不压住编辑器最后一行与预览纸张 */}
+      <div className="shrink-0" style={{ height: 'var(--safe-bottom)' }} aria-hidden />
+
+      <PhotoDialog
+        open={photoDialogOpen}
+        onOpenChange={setPhotoDialogOpen}
+        photo={photo}
+        scale={photoScale}
+        pos={photoPos}
+        onChange={handlePhotoChange}
+        onChangeScale={handlePhotoScaleChange}
+        onChangePos={handlePhotoPosChange}
+      />
 
       <PolishDialog
         open={polishOriginal !== null}

@@ -10,7 +10,12 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useSettings } from '@/hooks/useSettings'
-import { aiErrorMessage, checkGrammar, isAbortedError } from '@/lib/aiService'
+import {
+  aiErrorMessage,
+  checkGrammar,
+  configFromSettings,
+  isAbortedError,
+} from '@/lib/aiService'
 import type { GrammarSuggestion } from '@/types'
 import { toast } from 'sonner'
 
@@ -48,7 +53,7 @@ export function GrammarDialog({ open, onOpenChange, markdown, onApply }: Grammar
     setReceived(0)
     try {
       const list = await checkGrammar(
-        { baseUrl: settings.aiBaseUrl, apiKey: settings.aiApiKey, model: settings.aiModel },
+        configFromSettings(settings),
         markdown,
         { onDelta: (partial) => setReceived(partial.length), signal: ac.signal }
       )

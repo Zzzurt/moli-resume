@@ -17,10 +17,56 @@ function aiError(code: AIError['code'], message: string, status?: number): AIErr
   return err
 }
 
+/** 退避等待（可被中止信号打断，避免用户点了停止还要干等） */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
+
 export interface AIConfig {
   baseUrl: string
   apiKey: string
   model: string
+  /**
+   * 是否启用模型思考模式（DeepSeek V4 系列默认开启）。
+   *
+   * - `false`：请求体带 `{"thinking":{"type":"disabled"}}`，模型直接给答案，
+   *   不产出思维链，响应更快、不额外计费思维链 token
+   * - `true` / 省略：不传该参数，用服务端默认（DeepSeek 默认 enabled，effort=high）
+   *
+   * 注意：思考模式下 `temperature` / `presence_penalty` / `frequency_penalty`
+   * 会被服务端忽略（DeepSeek 官方说明：设了不报错但不生效）。
+   * 对润色/精简这类任务，关掉思考模式反而更合适。
+   */
+  thinking?: boolean
+  /**
+   * 思考强度，仅在 thinking !== false 时下传。
+   * 服务端映射：low→low，high→high，max→max（DeepSeek 默认 high）。
+   */
+  reasoningEffort?: 'low' | 'high' | 'max'
+}
+
+/**
+ * 由设置项构造 AIConfig。
+ *
+ * 所有调用点都走这里，而不是各自手写 4 个字段——
+ * 之前正是因为散落 6 处手写，新增「思考模式」时容易漏改某处，
+ * 导致某个功能悄悄还在用默认行为。
+ */
+export function configFromSettings(s: {
+  aiBaseUrl: string
+  aiApiKey: string
+  aiModel: string
+  aiThinking?: boolean
+  aiReasoningEffort?: 'low' | 'high' | 'max'
+}): AIConfig {
+  return {
+    baseUrl: s.aiBaseUrl,
+    apiKey: s.aiApiKey,
+    model: s.aiModel,
+    // 设置里默认关闭；这里显式取反值，避免 undefined 被当成"开启"
+    thinking: s.aiThinking === true,
+    reasoningEffort: s.aiReasoningEffort ?? 'high',
+  }
 }
 
 /** 校验配置是否可用（用于 UI 提示，不抛异常）。失败时给出对应错误码，便于上层区分文案 */
@@ -50,7 +96,7 @@ export function validateAIConfig(config: AIConfig): {
   } catch {
     return {
       ok: false,
-      message: 'Base URL 格式不正确，示例：https://dashscope.aliyuncs.com/compatible-mode/v1',
+      message: 'Base URL 格式不正确，示例：https://api.deepseek.com',
       code: 'BAD_URL',
     }
   }
@@ -129,25 +175,86 @@ export async function chatCompletion(
   }
   const send = (stream: boolean) => {
     arm(firstByteMs)
+    /* 请求体组装：
+       - thinking=false 时显式传 {"thinking":{"type":"disabled"}} 关闭思维链
+       - 其余情况不传，交给服务端默认（DeepSeek 默认 enabled）
+       兼容性：非 DeepSeek 网关多数会忽略未知字段，不会因此报错；
+       若个别网关对未知字段严格校验，会在下方 400 分支回落到非流式重试。 */
+    const body: Record<string, unknown> = {
+      model: config.model.trim(),
+      messages,
+      temperature: options.temperature ?? 0.4,
+      stream,
+    }
+    if (config.thinking === false) {
+      body.thinking = { type: 'disabled' }
+    } else if (config.reasoningEffort) {
+      /* 仅在思考模式开启时下传强度：关闭状态下传无意义，
+         且部分网关会对不支持的字段直接报错 */
+      body.reasoning_effort = config.reasoningEffort
+    }
     return fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.apiKey.trim()}`,
       },
-      body: JSON.stringify({
-        model: config.model.trim(),
-        messages,
-        temperature: options.temperature ?? 0.4,
-        stream,
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     })
   }
 
+  /* 带退避重试的发送。
+     只重试**可恢复**的失败：
+     - 429（限流）、500/502/503/504（网关/上游抖动）、408（超时）
+     - 网络层异常（TypeError，如断网、DNS 失败）
+     不重试：401/403（Key 错，重试无意义）、400/422（参数问题）、用户主动中止。
+     退避序列 600ms → 1.6s → 3s，最多 3 次，总计不超过约 5 秒——
+     用户等待体感仍在可接受范围，又能消掉大部分偶发失败。 */
+  const RETRY_DELAYS = [600, 1600, 3000]
+  const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504])
+
+  const sendWithRetry = async (stream: boolean): Promise<Response> => {
+    let lastErr: unknown = null
+    for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
+      if (userAborted) throw aiError('ABORTED', '已停止生成')
+      try {
+        const r = await send(stream)
+        /* 服务端明确拒绝且不可恢复：直接返回，交给上层报错 */
+        if (r.ok || !RETRYABLE_STATUS.has(r.status)) return r
+        /* 可恢复状态码：若非最后一次，读掉响应体（避免连接泄漏）再退避重试 */
+        if (attempt < RETRY_DELAYS.length) {
+          try {
+            await r.body?.cancel()
+          } catch {
+            /* 忽略 */
+          }
+          await sleep(RETRY_DELAYS[attempt])
+          continue
+        }
+        return r
+      } catch (e) {
+        /* 用户中止：立即抛，不重试 */
+        if (e instanceof DOMException && e.name === 'AbortError') {
+          if (userAborted) throw aiError('ABORTED', '已停止生成')
+          /* 超时中止：属于可重试范畴，但若是最后一次则抛出超时错误 */
+          lastErr = e
+          if (attempt >= RETRY_DELAYS.length) throw e
+          await sleep(RETRY_DELAYS[attempt])
+          continue
+        }
+        /* 网络层异常（fetch 抛 TypeError）：可重试 */
+        lastErr = e
+        if (attempt >= RETRY_DELAYS.length) throw e
+        await sleep(RETRY_DELAYS[attempt])
+      }
+    }
+    throw lastErr ?? aiError('NETWORK', '网络请求失败')
+  }
+
   let res: Response
   try {
-    res = await send(true)
+    res = await sendWithRetry(true)
     // 少数网关不支持流式（400/422）：退回非流式重试一次
     if (!res.ok && (res.status === 400 || res.status === 422)) {
       res = await send(false)

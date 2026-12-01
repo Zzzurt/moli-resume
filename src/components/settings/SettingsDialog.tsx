@@ -25,7 +25,8 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useSettings } from '@/hooks/useSettings'
-import { chatCompletion, aiErrorMessage } from '@/lib/aiService'
+import { chatCompletion, aiErrorMessage, configFromSettings } from '@/lib/aiService'
+import { AI_PRESETS } from '@/lib/aiPresets'
 import { exportBackup, importBackup, type BackupFile } from '@/lib/db'
 import { downloadFile, parseJson, pickTextFile } from '@/lib/fileIO'
 import type { AiProfile, LayoutMode, PaperTone } from '@/types'
@@ -59,11 +60,9 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   /** 待确认恢复的备份文件（弹窗确认后写入） */
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null)
 
-  const config = {
-    baseUrl: settings.aiBaseUrl,
-    apiKey: settings.aiApiKey,
-    model: settings.aiModel,
-  }
+  /* 统一走 configFromSettings：把「思考模式」等新增字段一并带上，
+     否则「测试连接」用的请求和实际对话请求会不一致 */
+  const config = configFromSettings(settings)
 
   /* ---------- AI 多配置档：保存 / 切换 / 删除 ---------- */
   const profiles: AiProfile[] = settings.aiProfiles ?? []
@@ -117,12 +116,16 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
 
   const handleExportBackup = async () => {
     const backup = await exportBackup()
-    downloadFile(
-      JSON.stringify(backup, null, 2),
-      `ink-resume-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      'application/json'
-    )
-    toast.success('备份已导出（不含 API Key）')
+    try {
+      const r = await downloadFile(
+        JSON.stringify(backup, null, 2),
+        `ink-resume-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json'
+      )
+      toast.success(r.via === 'native' ? '备份已保存，可在此分享' : '备份已导出（不含 API Key）')
+    } catch (e) {
+      toast.error(`备份导出失败：${e instanceof Error ? e.message : '未知错误'}`)
+    }
   }
 
   const handleImportBackup = async () => {
@@ -218,6 +221,58 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
             )}
           </div>
           <div className="space-y-1.5">
+            <Label className="text-xs">快速选择服务商</Label>
+            {/* 一键填充 Base URL + 模型，用户只需补 API Key。
+                当前字段与某个预设一致时高亮，让用户知道自己是哪一档。 */}
+            <div className="grid gap-1.5">
+              {AI_PRESETS.map((p) => {
+                const active = settings.aiModel === p.model && settings.aiBaseUrl === p.baseUrl
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-testid={`ai-preset-${p.id}`}
+                    title={p.note}
+                    className={cn(
+                      'flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors',
+                      active
+                        ? 'border-primary bg-primary/10'
+                        : 'border-border hover:border-primary/40 hover:bg-accent'
+                    )}
+                    onClick={() => {
+                      update('aiBaseUrl', p.baseUrl)
+                      update('aiModel', p.model)
+                      setTestOk(false)
+                      toast.success(`已填入「${p.name}」，请确认 API Key`)
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={cn(
+                            'truncate text-xs font-medium',
+                            active ? 'text-primary' : 'text-foreground'
+                          )}
+                        >
+                          {p.name}
+                        </span>
+                        {p.recommended && (
+                          <span className="shrink-0 rounded bg-primary/15 px-1 py-px text-[10px] font-medium text-primary">
+                            推荐
+                          </span>
+                        )}
+                        {active && <Check className="size-3.5 shrink-0 text-primary" />}
+                      </div>
+                      <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                        {p.note}
+                      </div>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="ai-base-url" className="text-xs">
               Base URL（OpenAI 兼容格式）
             </Label>
@@ -225,7 +280,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
               id="ai-base-url"
               value={settings.aiBaseUrl}
               onChange={(e) => update('aiBaseUrl', e.target.value)}
-              placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"
+              placeholder="https://api.deepseek.com"
               className="h-8 text-xs"
             />
           </div>
@@ -263,10 +318,66 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
               id="ai-model"
               value={settings.aiModel}
               onChange={(e) => update('aiModel', e.target.value)}
-              placeholder="qwen-plus"
+              placeholder="deepseek-flash"
               className="h-8 font-mono text-xs"
             />
           </div>
+
+          {/* 思考模式：DeepSeek V4 等推理模型专用开关。
+              默认关闭——简历润色/精简属于重写任务，思维链收益低、耗时明显更长。 */}
+          <div className="space-y-1.5 rounded-md border bg-muted/30 px-2.5 py-2">
+            <label className="flex cursor-pointer items-start gap-2">
+              <input
+                type="checkbox"
+                data-testid="ai-thinking-toggle"
+                checked={settings.aiThinking === true}
+                onChange={(e) => {
+                  update('aiThinking', e.target.checked)
+                  setTestOk(false)
+                }}
+                className="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-input accent-[hsl(var(--primary))]"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-medium">启用思考模式</span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                  关闭后模型直接给答案，<b>响应更快、不额外消耗思维链 token</b>。
+                  仅 DeepSeek V4 等推理模型支持；简历润色/精简建议保持关闭。
+                </span>
+              </span>
+            </label>
+
+            {/* 强度只在开启思考后才有意义 */}
+            {settings.aiThinking === true && (
+              <div className="flex items-center gap-1.5 pl-6">
+                <span className="text-[11px] text-muted-foreground">强度</span>
+                {(
+                  [
+                    ['low', '低'],
+                    ['high', '中'],
+                    ['max', '高'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`ai-effort-${id}`}
+                    aria-pressed={(settings.aiReasoningEffort ?? 'high') === id}
+                    className={cn(
+                      'rounded border px-2 py-0.5 text-[11px] transition-colors',
+                      (settings.aiReasoningEffort ?? 'high') === id
+                        ? 'border-primary bg-primary/10 text-primary'
+                        : 'border-border text-muted-foreground hover:bg-accent'
+                    )}
+                    onClick={() => update('aiReasoningEffort', id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <span className="ml-auto text-[10px] text-muted-foreground">默认中</span>
+              </div>
+            )}
+          </div>
+
           <Button
             size="sm"
             variant="outline"

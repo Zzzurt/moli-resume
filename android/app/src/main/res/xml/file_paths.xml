@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider 可见路径：@capacitor/share 需要把文件 URI 授权给其他 App（微信/邮件/文件管理）。
+  Directory.Documents 在 Android 上落到 filesDir（应用私有文档目录），
+  因此必须显式开放 files-path，否则分享时会抛 FileUriExposedException。
+  另保留 external/cache：导出临时文件与相册保存走这两处。
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="documents" path="." />
+    <cache-path name="cache" path="." />
+    <external-path name="external" path="." />
+    <external-files-path name="external_files" path="." />
+</paths>

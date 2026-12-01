@@ -409,6 +409,15 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
   padding: 4px;
   animation: fade-in 0.12s ease-out;
+  /* 安全区夹紧：菜单由光标/手柄坐标定位，靠近屏幕顶部时会溢出到状态栏。
+     fixed 元素的 top 无法直接 clamp（JS 已写好具体像素），
+     这里用 max-height + 内部滚动兜住超高的情况，
+     再用 translate 把越界部分推回安全区内。 */
+  max-height: calc(
+    var(--app-height) - var(--safe-top) - var(--safe-bottom) - 16px
+  );
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .block-menu .bm-title {
   padding: 4px 8px 3px;
@@ -557,11 +566,36 @@
   background: rgba(207, 250, 254, 0.9);
   font-family: system-ui, sans-serif;
 }
+/* 导出态：隐藏仅预览元素。
+   ⚠️ 这里必须用 visibility:hidden 而不是 display:none ——
+   `.photo-empty`（没上传证件照时的虚线占位框）是 float:right 的 96×128 浮动块，
+   display:none 会让它退出布局流，后面的正文整体上移数十像素；而分页切点是在
+   加 .exporting **之前**按正常布局规划的，一旦导出态布局位移，切点就会落回
+   文字行中间 —— 表现为「导出的 PDF 还是被截断」。
+   visibility:hidden 只是不绘制，占位与文档流完全不变，切点与截图才严格同源。 */
 .exporting .page-break-line,
+.exporting .page-head-margin,
 .exporting .paper-chrome,
 .exporting .photo-empty,
-.exporting .photo-chrome {
-  display: none !important;
+.exporting .photo-chrome,
+.exporting .photo-resize-handle {
+  visibility: hidden !important;
+}
+
+/* 续页顶部留白示意：分页线下方与上面同宽的浅色带。
+   导出时每页顶部真的会留出这段边距（见 lib/pagination 的 marginTop），
+   预览里画出来，避免用户以为「第 2 页会贴着上沿」 */
+.page-head-margin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(14, 116, 144, 0.045) 0 4px,
+    transparent 4px 8px
+  );
+  border-bottom: 1px dashed rgba(14, 116, 144, 0.22);
 }
 
 /* 纸张观感浮层（降亮度 / 暖色纸）：叠在纸张之上，仅屏幕阅读用。
@@ -703,6 +737,30 @@
   --rs-hrgk: 1.8;
 }
 
+/* ---------- 末页纵向舒展 ----------
+   末页内容偏少时（如只占页高 40%），下半张纸会大片空白，观感像"没排完"。
+   这里把末页那几个块的行高与节距按 --rs-spread 摊开，让留白分布在行间而不是堆在底部。
+
+   做法与 rs-airy / rs-roomy 同一套乘数（模板所有间距都是
+   `calc(基准 * var(--rs-*k, 1))`），所以只注入变量即可，**字号完全不动**。
+   --rs-spread 由 JS 按末页填充率算出（1.08~2.6），挂在每个末页块上（data-tail-spread）。 */
+[data-tail-spread] {
+  --rs-lhk: calc(var(--rs-spread, 1) * 0.55 + 0.45);
+  --rs-pgk: var(--rs-spread, 1);
+  --rs-lstk: var(--rs-spread, 1);
+  --rs-litk: var(--rs-spread, 1);
+  --rs-h2tk: var(--rs-spread, 1);
+  --rs-h2bk: var(--rs-spread, 1);
+  --rs-h3tk: var(--rs-spread, 1);
+  --rs-hrgk: var(--rs-spread, 1);
+}
+/* 末页首块的上外边距要压掉：舒展已从行间给出留白，
+   再留一大段上间距会显得分页处空得突兀 */
+[data-tail-spread]:first-of-type,
+[data-tail-spread][data-tail-first] {
+  margin-top: 0 !important;
+}
+
 /* ============================================================
    模板 · 简约 minimal —— 无衬线极简，黑白留白
    ============================================================ */
@@ -727,6 +785,36 @@
   line-height: calc(var(--rs-lh) * var(--rs-lhk, 1));
   color: #1f2328;
   padding: calc(var(--rs-pad-y) * var(--rs-pyk, 1)) 56px;
+}
+
+/* ============================================================
+   编辑器画布的横向内边距（与纸张排版解耦）
+   ------------------------------------------------
+   上面那条 56px 是**纸张**的打印边距，在 794px 纸宽下比例合适。
+   但编辑画布的实际宽度取决于屏幕：手机上画布约 404px，
+   沿用 56px 会导致每侧被吃掉 14%，正文只剩 290px，编辑体验极差。
+
+   这里在编辑场景下覆盖为更小的比例值：
+   - 画布宽 ≤ 480px（手机）：左右各 12px
+   - 480~768px（小平板）：左右各 20px
+   - 更大：保持 32px（仍比纸窄，因为编辑不需要模拟打印边距）
+   注意：只影响 `.editor-canvas`，预览纸张与导出保持原样。
+   ============================================================ */
+.editor-canvas {
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+}
+@media (max-width: 767.98px) {
+  .editor-canvas {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+}
+@media (max-width: 480px) {
+  .editor-canvas {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
 }
 .tpl-minimal h1 {
   font-size: 30px;
@@ -2147,7 +2235,7 @@
   opacity: 1;
 }
 .exporting .photo-resize-handle {
-  display: none !important;
+  visibility: hidden !important;
 }
 
 /* 遮罩层不拦截指针：保证照片拖拽在整张照片上可用，按钮单独可点 */
@@ -2285,4 +2373,198 @@
 .exporting .rs-scale-layer,
 [data-print-sheet] .rs-scale-layer {
   transition: none !important;
+}
+
+/* ============================================================
+   触屏设备（Android App / 手机浏览器）
+   无 hover 能力时，"悬停才出现"等于"永远看不见"，功能直接不可用。
+   以下规则把这类控件的可见性改为常显，并放大触控目标到 44px 附近。
+   ============================================================ */
+@media (hover: none) {
+  /* 证件照：更换 / 移除按钮常显（原本 :hover 才 opacity:1） */
+  .photo-spot .photo-frame .photo-chrome {
+    opacity: 1;
+    /* 常显时不压暗整张照片，避免预览里证件照发灰、挡住看脸 */
+    background: transparent;
+  }
+  .photo-spot .photo-frame .photo-chrome button {
+    /* 常显时贴到照片右上角，不遮挡五官 */
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+    width: 28px;
+    height: 28px;
+  }
+  .photo-spot .photo-frame .photo-chrome {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 4px;
+    gap: 4px;
+  }
+  /* 缩放手柄常显：否则手机上根本无法调整证件照大小 */
+  .photo-spot .photo-frame .photo-resize-handle {
+    opacity: 1;
+    /* 12px 的热区太难点中，视觉保持小巧但热区扩大 */
+    width: 18px;
+    height: 18px;
+    right: -7px;
+    bottom: -7px;
+  }
+
+  /* 块拖拽手柄：热区放大到可稳定点中（视觉尺寸不变，靠伪元素撑开） */
+  .drag-handle {
+    width: 30px;
+    height: 30px;
+  }
+  .drag-handle::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+
+  /* 块菜单 / 表格操作条：按钮加高，适配手指 */
+  .block-menu button {
+    padding: 9px 8px;
+  }
+  .table-menu button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .slash-item {
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+
+  /* 悬浮工具栏：加高并允许横向滚动，避免窄屏把工具挤成两行 */
+  .bubble-toolbar {
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bubble-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .bubble-toolbar button {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+
+/* 触屏长按选中文字时，避免系统弹出「复制/全选」气泡盖住块手柄 */
+.editor-canvas .ProseMirror {
+  -webkit-touch-callout: none;
+}
+/* 输入区域仍需保留系统的复制/粘贴能力 */
+.editor-canvas .ProseMirror :is(p, h1, h2, h3, h4, h5, h6, li, td, th) {
+  -webkit-touch-callout: default;
+}
+
+/* ============================================================
+   移动端视口高度 / 安全区
+   地址栏收缩、键盘弹出会让 100vh 失真；刘海与手势条会压住顶栏与底栏。
+
+   ⚠️ 关键：Android WebView **不支持** env(safe-area-inset-*)，
+   该值恒为 0（那是 iOS Safari 的 CSS 特性）。所以在 Android 原生壳里，
+   安全区由 MainActivity 量出 WindowInsets 后注入 --safe-inset-* / --safe-*。
+   取值顺序：原生注入值 → env() → 兜底常量。
+   ============================================================ */
+:root {
+  /* 优先用动态视口高度；不支持的浏览器回落到 100vh */
+  --app-height: 100vh;
+
+  /* 原生注入值优先（Android），否则用 env()（iOS Safari / 部分浏览器） */
+  --safe-top: var(--safe-inset-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--safe-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--safe-inset-left, env(safe-area-inset-left, 0px));
+  --safe-right: var(--safe-inset-right, env(safe-area-inset-right, 0px));
+}
+@supports (height: 100dvh) {
+  :root {
+    --app-height: 100dvh;
+  }
+}
+
+/* ---------- 原生壳兜底 ----------
+   原生注入理论上总该成功，但真机上出现过 insets 上报 0 的情况
+   （定制 ROM 的 edge-to-edge 行为不一致）。这里用 .is-native 标记
+   在注入值为 0 时给一个最小值，保证**顶栏永远不会被状态栏压住**。
+
+   为什么是 min() 而不是 max()：
+   注入值正常（如 24px）时应当以它为准，不能用兜底值把它顶掉；
+   只有注入值缺失/为 0 时才需要垫高。CSS 无法直接判断"是否为 0"，
+   所以用 clamp：小于下限时取下限，大于时保持原值。
+   安卓状态栏高度常见区间 20~48px，取 28px 作下限覆盖绝大多数机型。 */
+html.is-native {
+  --safe-top: clamp(28px, var(--safe-inset-top, 0px), 200px);
+  --safe-bottom: clamp(16px, var(--safe-inset-bottom, 0px), 200px);
+}
+
+/* 原生壳里 100dvh 在 WebView 中可能仍含状态栏区域，
+   用 documentElement.clientHeight（真正的可视区）更准。
+   JS 侧在 nativeShell 里把实测值写进 --app-height-real。 */
+html.is-native {
+  --app-height: var(--app-height-real, 100dvh);
+}
+
+/* ============================================================
+   安全区感知的高度上限工具类
+   ------------------------------------------------
+   背景：组件里原本散落着 max-h-[80vh]、max-h-[85vh]、max-h-[58vh] 这类硬编码。
+   在 edge-to-edge 下 vh 包含状态栏与手势条区域，这些上限都偏大，
+   弹窗/内嵌滚动区会顶进状态栏或压住手势条。
+   统一改用这几个类：基于 --app-height 减去两侧安全区再打九折，
+   高度更高时也不会越界。
+   ============================================================ */
+@layer utilities {
+  /* 弹窗整体高度上限：可用区 - 24px 呼吸 */
+  .safe-max-h {
+    max-height: calc(var(--app-height) - var(--safe-top) - var(--safe-bottom) - 24px);
+  }
+  /* 弹窗内部滚动区（原 max-h-[52/58vh]）：可用区的一半略多 */
+  .safe-max-h-inner {
+    max-height: calc((var(--app-height) - var(--safe-top) - var(--safe-bottom)) * 0.55);
+  }
+  /* 下拉菜单（原 max-h-[75vh]）：可用区八折 */
+  .safe-max-h-menu {
+    max-height: calc((var(--app-height) - var(--safe-top) - var(--safe-bottom)) * 0.8);
+  }
+}
+
+html,
+body,
+#root {
+  height: var(--app-height);
+  /* 只锁横向与整体溢出，纵向滚动交给内部滚动容器，
+     避免整页回弹（Android WebView 上 overscroll 会露出白底） */
+  overflow: hidden;
+}
+
+/* 顶栏让开刘海/状态栏，底部让开手势条/导航栏 */
+.app-safe-top {
+  padding-top: var(--safe-top);
+}
+.app-safe-bottom {
+  padding-bottom: var(--safe-bottom);
+}
+
+/* 应用外壳：把安全区内边距一次性加到根容器，
+   内部布局仍按 100% 计算，不必每层都关心刘海 */
+.app-shell {
+  height: 100%;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  box-sizing: border-box;
+}
+
+/* iOS / Android WebView 聚焦输入框时不应缩放页面（字号 <16px 会触发） */
+@media (max-width: 767.98px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+  /* 但编辑器正文与预览纸张的字号属于排版的一部分，不能被上面这条拉大 */
+  .editor-canvas .ProseMirror,
+  .resume-paper {
+    font-size: initial;
+  }
 }

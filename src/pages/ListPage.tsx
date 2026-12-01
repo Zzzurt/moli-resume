@@ -99,7 +99,7 @@ function ResumeCard({
           content={resume.content}
           emptyHint="空白简历"
         />
-        <span className="absolute left-2 top-2 rounded bg-black/50 px-1.5 py-0.5 text-[11px] font-medium text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">
+        <span className="absolute left-2 top-2 rounded bg-black/50 px-1.5 py-0.5 text-[11px] font-medium text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100">
           {tpl?.name ?? '简约'}
         </span>
       </div>
@@ -111,7 +111,7 @@ function ResumeCard({
             <DropdownMenuTrigger asChild>
               <button
                 aria-label="文档操作"
-                className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+                className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                 onClick={(e) => e.stopPropagation()}
               >
                 <MoreVertical className="size-4" />
@@ -262,7 +262,7 @@ export function ListPage() {
   return (
     <div className="flex h-full flex-col bg-background">
       {/* 顶栏 */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b px-6">
+      <header className="flex h-[calc(3.5rem_+_var(--safe-top))] shrink-0 items-center justify-between border-b px-6 pt-[var(--safe-top)]">
         <div className="flex items-center gap-2.5">
           <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Feather className="size-4" />
@@ -284,10 +284,14 @@ export function ListPage() {
 
       {/* 主体 */}
       <main className="min-h-0 flex-1 overflow-auto scrollbar-thin">
-        <div className="mx-auto max-w-5xl px-6 py-10">
-          <div className="mb-6 flex items-end justify-between gap-4">
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+          {/* 标题 + 操作组：
+              ⚠️ 窄屏必须换成上下两行。原来的 `flex items-end justify-between` 在手机上
+              会把「我的简历」挤压成两行竖排（按钮组固定宽度不让，标题只能折行），
+              既难看又浪费首屏空间。宽屏（sm 以上）才并排。 */}
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="min-w-0">
-              <h1 className="text-xl font-bold tracking-tight">我的简历</h1>
+              <h1 className="whitespace-nowrap text-xl font-bold tracking-tight">我的简历</h1>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {loading
                   ? '读取中…'
@@ -295,13 +299,23 @@ export function ListPage() {
               </p>
             </div>
             {/* 空状态时隐藏顶栏操作组：与中央引导按钮功能重复，把焦点留给引导区。
-                加载中（undefined）也隐藏，避免按钮闪现后随空态消失 */}
+                加载中（undefined）也隐藏，避免按钮闪现后随空态消失。
+                窄屏时横向铺满、两个按钮等分，触控更好点 */}
             {!loading && !empty && (
-              <div className="flex shrink-0 gap-2">
-                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => void handleImport()}>
+              <div className="flex shrink-0 gap-2 max-sm:w-full">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-1.5 text-xs max-sm:flex-1"
+                  onClick={() => void handleImport()}
+                >
                   <FileUp className="size-3.5" /> 导入 .md
                 </Button>
-                <Button size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setCreateOpen(true)}>
+                <Button
+                  size="sm"
+                  className="h-9 gap-1.5 text-xs max-sm:flex-1"
+                  onClick={() => setCreateOpen(true)}
+                >
                   <Plus className="size-3.5" /> 新建简历
                 </Button>
               </div>

@@ -56,7 +56,7 @@ export function CreateResumeDialog({ open, onOpenChange, onCreated }: CreateResu
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto scrollbar-thin">
+      <DialogContent className="safe-max-h max-w-3xl overflow-y-auto scrollbar-thin">
         <DialogHeader>
           <DialogTitle>新建简历</DialogTitle>
           <DialogDescription>
@@ -138,7 +138,7 @@ export function CreateResumeDialog({ open, onOpenChange, onCreated }: CreateResu
                   src={previewSrc}
                   alt={previewEntry?.name}
                   draggable={false}
-                  className="max-h-[58vh] w-full object-cover object-top sm:max-h-[62vh]"
+                  className="safe-max-h-inner w-full object-cover object-top"
                 />
               ) : (
                 <div className="flex aspect-[210/297] items-center justify-center text-sm text-muted-foreground">

@@ -14,7 +14,7 @@ import {
 } from 'docx'
 import type { JSONContent } from '@tiptap/react'
 import { markdownToDoc } from '@/lib/editorSetup'
-import { downloadBlob } from '@/lib/fileIO'
+import { saveFile } from '@/lib/fileIO'
 
 /**
  * Word（.docx）导出：把 Tiptap JSON 结构化映射为 docx 段落/表格。
@@ -209,7 +209,11 @@ export async function exportResumeDocx(content: string, filename: string): Promi
   if (!doc) doc = markdownToDoc(content)
   const blob = await Packer.toBlob(buildDocx(doc))
   const name = filename.toLowerCase().endsWith('.docx') ? filename : `${filename}.docx`
-  // 复用统一的下载实现（插入 DOM + 延迟回收 URL）：自己拼 anchor 时立即 revoke
-  // 会让部分浏览器来不及取数据，下载被取消
-  downloadBlob(blob, name)
+  /* 统一走 saveFile：Web 端是浏览器下载，Android 原生壳里是写盘 + 系统分享
+     （WebView 不接管 a.download，直接下载会毫无反应） */
+  await saveFile(
+    blob,
+    name,
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  )
 }

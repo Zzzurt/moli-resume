@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 品牌色（与 public/icon.svg 及 web 端主色一致） -->
+    <color name="colorPrimary">#0f766e</color>
+    <color name="colorPrimaryDark">#0b5f59</color>
+    <color name="colorAccent">#14b8a6</color>
+
+    <!-- 启动画面背景：深色下不刺眼，且与 WebView 首帧底色衔接 -->
+    <color name="splashBackground">#0f766e</color>
+</resources>

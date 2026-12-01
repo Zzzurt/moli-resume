@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+
+        <!-- ===== edge-to-edge =====
+             windowDrawsSystemBarBackgrounds + 透明系统栏 = 内容延伸到状态栏/导航栏下方，
+             然后由 MainActivity 量出 insets 注入 CSS 变量，Web 层按变量留白。
+             注意：ColorOS（OPPO/一加）等定制 ROM 上，若这里没同时声明
+             windowLayoutInDisplayCutoutMode，或 statusBarColor 不为透明，
+             内容会被系统顶下来或 inset 返回 0。 -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+
+        <!-- 允许内容画进刘海/挖孔区域（Android 9+）。
+             SHORT_EDGES 是竖屏下最常用的值：短边（上下）可延伸。 -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+
+        <!-- 关闭系统强制不透明：部分 ROM 会忽略上面的透明明色设置 -->
+        <item name="android:windowTranslucentStatus">false</item>
+        <item name="android:windowTranslucentNavigation">false</item>
+
+        <!-- 不让系统对窗口做"适配"裁剪，insets 才能真正上报 -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">false</item>
+    </style>
+
+    <!-- 启动画面：品牌色底 + 应用图标，闪屏期间不出现白屏 -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splashBackground</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:background">@drawable/splash</item>
+    </style>
+</resources>

@@ -214,7 +214,12 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
 
   /* ---------- 内部状态 ---------- */
   const [hasSelection, setHasSelection] = useState(false)
-  const [bubblePos, setBubblePos] = useState<{ x: number; y: number } | null>(null)
+  /** 悬浮工具栏锚点：above 表示放在选区上方（否则在下方） */
+  const [bubblePos, setBubblePos] = useState<{
+    x: number
+    y: number
+    above: boolean
+  } | null>(null)
   /** 悬浮工具栏是否展开更多工具行 */
   const [bubbleExpanded, setBubbleExpanded] = useState(false)
   /** 展开后工具栏加宽，钳制水平位置避免溢出屏幕 */
@@ -240,7 +245,7 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
     flashTimer.current = window.setTimeout(() => setFlashBoxes(null), 1700)
   }, [])
   /** 上次锚定的工具栏位置：滚动时按选区重锚，位置没变就不 setState（避免滚动期高频重渲染） */
-  const bubbleAnchorRef = useRef<{ x: number; y: number } | null>(null)
+  const bubbleAnchorRef = useRef<{ x: number; y: number; above: boolean } | null>(null)
 
   /**
    * 悬浮工具栏锚定（编辑事务与滚动共用同一判定）。
@@ -265,9 +270,31 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
           const crect = container.getBoundingClientRect()
           if (end.bottom < crect.top || start.top > crect.bottom) return false
         }
-        // 工具栏以选区中心为锚点，钳制在视口内避免左缘溢出
-        const x = Math.min(Math.max((start.left + end.left) / 2, 140), window.innerWidth - 140)
-        const next = { x, y: Math.min(start.top, end.top) }
+        /* 工具栏尺寸估算：按钮行高约 36px，宽度随展开状态变化（窄屏可横滚）。
+           用固定估算值而不是读 DOM，是因为首次显示时 DOM 还不存在；
+           数值偏大会导致过早翻转到下方，偏小会遮住选区，取中庸值。 */
+        const TOOLBAR_H = 40
+        const GAP = 6
+        const HALF_W = 160
+
+        /* 横向：以选区中心为锚点，钳制在视口内（含安全区） */
+        const safeLeft = 8
+        const safeRight = window.innerWidth - 8
+        const centerX = (start.left + end.left) / 2
+        const x = Math.min(Math.max(centerX, safeLeft + HALF_W), safeRight - HALF_W)
+
+        /* 纵向：优先放选区上方；上方空间不足（顶到屏幕/状态栏）就翻到下方。
+           这是编辑器悬浮栏的通用做法——固定在上方会让顶部几行永远点不到按钮。 */
+        const selTop = Math.min(start.top, end.top)
+        const selBottom = Math.max(start.bottom, end.bottom)
+        const spaceAbove = selTop - GAP
+        const spaceBelow = window.innerHeight - selBottom - GAP
+
+        /* 上方够放 → 放上方；否则若下方更宽裕 → 放下方；两边都紧则选更宽的一侧 */
+        const placeAbove = spaceAbove >= TOOLBAR_H || spaceAbove >= spaceBelow
+        const y = placeAbove ? selTop - TOOLBAR_H : selBottom + GAP
+
+        const next = { x, y: Math.max(8, y), above: placeAbove }
         const prev = bubbleAnchorRef.current
         if (!prev || Math.abs(prev.x - next.x) > 1 || Math.abs(prev.y - next.y) > 1) {
           bubbleAnchorRef.current = next
@@ -477,7 +504,29 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
     if (!bubblePos) setBubbleExpanded(false)
   }, [bubblePos])
 
-  /* 展开态加宽后按视口钳制水平位置（translateX(-50%) 居中锚点不变） */
+  /* ---------- 拦截长按/右键的系统菜单（Web 层双保险） ----------
+     Android 的系统文本菜单主要靠原生层拦（见 MoliWebView.startActionMode），
+     这里再挡一道 `contextmenu`，覆盖两种情况：
+     1) 原生接管在某些 ROM 上失效时的兜底
+     2) 浏览器/PWA 形态下（没有原生层）也尽量不弹
+     注意：只拦编辑器画布内的事件，不影响页面其他区域（比如设置里的输入框
+     仍可正常长按粘贴）。 */
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const onContextMenu = (e: Event) => {
+      const target = e.target as HTMLElement | null
+      // 允许 input/textarea 的原生菜单（源码模式下的长按粘贴需要它）
+      if (target?.closest('textarea, input')) return
+      e.preventDefault()
+    }
+    el.addEventListener('contextmenu', onContextMenu)
+    return () => el.removeEventListener('contextmenu', onContextMenu)
+  }, [])
+
+  /* 展开态加宽后按视口钳制水平位置（translateX(-50%) 居中锚点不变）。
+     这里用真实 offsetWidth 精算，比 anchorBubble 里的估算更准，
+     所以最终以这个为准（anchorBubble 的估算只用于纵向翻转判断）。 */
   useLayoutEffect(() => {
     if (!bubblePos) {
       setBubbleLeft(null)
@@ -486,9 +535,11 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
     const el = bubbleBoxRef.current
     if (!el) return
     const half = el.offsetWidth / 2
+    const safeL = 8
+    const safeR = window.innerWidth - 8
     let left = bubblePos.x
-    if (left - half < 8) left = 8 + half
-    if (left + half > window.innerWidth - 8) left = window.innerWidth - 8 - half
+    if (left - half < safeL) left = safeL + half
+    if (left + half > safeR) left = safeR - half
     setBubbleLeft(left)
   }, [bubblePos, bubbleExpanded])
 
@@ -646,8 +697,19 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
   )
   const tplClass = TPL_CLASS[template] ?? 'tpl-minimal'
 
-  // 斜杠菜单防溢出
-  const slashMenuY = slash.y + 308 > window.innerHeight ? slash.y - 316 : slash.y
+  /* 斜杠菜单防溢出 + 安全区夹紧。
+     菜单固定高约 296px：光标靠近底部时上翻，靠近顶部时（原实现只判底部）
+     会顶进状态栏，因此在原生壳里必须再把 top 夹到安全区之下。
+     读 CSS 变量而非写死数值，保证与 MainActivity 注入的 insets 一致。 */
+  const slashMenuY = (() => {
+    const MENU_H = 296
+    const raw = slash.y + MENU_H + 12 > window.innerHeight ? slash.y - MENU_H - 20 : slash.y
+    const safeTop =
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top')) || 0
+    const minTop = safeTop + 8
+    const maxTop = window.innerHeight - MENU_H - 12
+    return Math.max(minTop, Math.min(raw, maxTop))
+  })()
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
@@ -831,10 +893,17 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
       </div>
 
       {/* 编辑区（块级 WYSIWYG 画布）；水平内边距留出拖拽手柄槽位，避免手柄被窗口边缘裁切。
-          主题色覆盖内联在 tpl-* 元素本身——模板类在自身上定义 --rs-accent，祖先覆盖无效 */}
+          主题色覆盖内联在 tpl-* 元素本身——模板类在自身上定义 --rs-accent，祖先覆盖无效。
+
+          ⚠️ 窄屏必须收紧两层内边距：外层 px-6(24px) + 画布 px-4(16px) = 每侧 40px，
+          375px 屏幕上编辑区只剩 295px，观感就是「编辑区太窄、左右边距太大」。
+          窄屏外层降到 px-1（只留手柄槽位），画布 px-2；宽屏维持原值。 */}
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-auto bg-muted/40 px-6 scrollbar-thin dark:bg-black/30"
+        className={cn(
+          'min-h-0 flex-1 overflow-auto bg-muted/40 scrollbar-thin dark:bg-black/30',
+          compact ? 'px-1' : 'px-6'
+        )}
       >
         {sourceMode ? (
           /* Markdown 源码模式：与块编辑共享同一 JSON，输入防抖同步预览与自动保存 */
@@ -850,6 +919,7 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
           <div
             className={cn(
               'editor-canvas mx-auto my-6 w-full max-w-[720px] rounded-md border bg-card px-4 py-2 shadow-sm',
+              compact && 'my-2 px-2',
               tplClass,
               layoutClass
             )}
@@ -875,7 +945,7 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
         <div
           ref={bubbleBoxRef}
           className={cn('bubble-toolbar', bubbleExpanded && 'stack')}
-          style={{ left: bubbleLeft ?? bubblePos.x, top: bubblePos.y - 44 }}
+          style={{ left: bubbleLeft ?? bubblePos.x, top: bubblePos.y }}
           onMouseDown={(e) => e.preventDefault()}
         >
           <div className="bt-row">

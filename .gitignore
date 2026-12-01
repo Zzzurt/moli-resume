@@ -25,3 +25,33 @@ scripts/diag_*_tmp.cjs
 scripts/shots*/
 scripts/*.pdf
 scripts/diag_default.md
+
+# 被 scripts/verify_*.cjs 取代的旧回归脚本（依赖手动起 dev server，已废弃）
+scripts/pdf_pagination_test.cjs
+scripts/preview_break_lines_check.cjs
+
+# ===== Android / Capacitor =====
+# 本地工具链（Android SDK + Gradle + 依赖缓存，约 4GB，绝不入库）
+.toolchain/
+# 构建脚本用的工作区临时目录
+.tmp-build/
+# npm 本地缓存（沙箱环境把缓存放在项目内）
+.npm-cache/
+
+# Gradle / AGP 产物
+android/.gradle/
+android/build/
+android/app/build/
+android/.kotlin/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+
+# 签名与口令（私密，绝不入库）
+android/keystore.properties
+android/*.keystore
+android/*.jks
+.keystore/
+
+# 生成的 APK / AAB
+*.apk
+*.aab

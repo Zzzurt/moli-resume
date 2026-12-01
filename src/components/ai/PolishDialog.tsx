@@ -16,6 +16,7 @@ import {
   aiErrorMessage,
   aiAssist,
   aiModeTitle,
+  configFromSettings,
   isAbortedError,
   type AiMode,
 } from '@/lib/aiService'
@@ -74,7 +75,7 @@ export function PolishDialog({
     setLive(null)
     try {
       const polished = await aiAssist(
-        { baseUrl: settings.aiBaseUrl, apiKey: settings.aiApiKey, model: settings.aiModel },
+        configFromSettings(settings),
         mode,
         original,
         instruction,

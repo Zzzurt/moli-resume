@@ -31,11 +31,21 @@ export function ResumeThumb({
   const boxRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
 
-  /* 卡片宽度由网格决定 → ResizeObserver 实时算缩放比（卡宽/A4 宽） */
+  /* 卡片尺寸由网格决定 → ResizeObserver 实时算缩放比。
+     ⚠️ 缩放策略：**以宽度为主，高度不足时裁切**，而不是压缩到整页可见。
+     原因：窄屏单列时卡宽约 360px，若强行让 1123px 高的整页塞进 200px 高，
+     缩放比只有 0.18，缩略图里的文字小到完全看不清，失去"一眼识别文档"的意义。
+     现在改为按宽度缩放（0.45 左右），只露出页面上部，
+     观感更接近真实的"文档缩略图"。
+     同时留一个下限保护：若卡宽极窄（多列布局），也不至于缩得过头。 */
   useEffect(() => {
     const el = boxRef.current
     if (!el) return
-    const ro = new ResizeObserver(() => setScale(el.clientWidth / A4_W))
+    const ro = new ResizeObserver(() => {
+      const byWidth = el.clientWidth / A4_W
+      /* 允许轻微裁切，但不允许缩到看不清：最小 0.3（约 238px 宽的内容） */
+      setScale(Math.max(0.3, Math.min(byWidth, 1)))
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -64,15 +74,26 @@ export function ResumeThumb({
   return (
     <div
       ref={boxRef}
-      className="relative aspect-[210/297] w-full overflow-hidden bg-white"
+      /* ⚠️ 单列（手机）时若按 A4 比例自然撑开，卡宽接近屏宽 → 高度被放大到一屏，
+         一张卡就占满整个列表，「3 份文档」只能看到 1 个。
+         这里给缩略区一个高度上限：窄屏 200px、宽屏 260px，
+         内部仍是 A4 等比缩放，只是裁到顶部一小段作为"文档样貌"。
+         object-top 的效果靠 overflow-hidden + 顶部对齐实现。 */
+      className="relative h-[200px] w-full overflow-hidden bg-white sm:h-[260px]"
       data-testid="resume-thumb"
     >
       {scale > 0 && (
+        /* 顶部对齐的缩放层：富余宽度居中，内容超出容器高度部分被 overflow-hidden 裁掉
+           （露出页面上部即可识别文档，不必压缩整页） */
         <div
           aria-hidden
-          className="pointer-events-none absolute left-0 top-0 origin-top-left"
-          style={{ width: A4_W, transform: `scale(${scale})` }}
+          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2"
+          style={{ width: A4_W * scale }}
         >
+          <div
+            className="origin-top-left"
+            style={{ width: A4_W, transform: `scale(${scale})` }}
+          >
           {isEmpty ? (
             /* 空白文档占位：虚线 A4 轮廓 + 居中提示，让空态可感知 */
             <div
@@ -101,6 +122,7 @@ export function ResumeThumb({
               <DocBlocks nodes={doc ? topNodes(doc) : []} startIndex={0} />
             </div>
           )}
+          </div>
         </div>
       )}
     </div>

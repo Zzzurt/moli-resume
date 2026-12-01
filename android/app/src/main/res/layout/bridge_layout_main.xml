@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  覆盖 Capacitor 自带的 bridge_layout_main.xml（资源合并优先级：app > library）。
+
+  唯一改动：把 <com.getcapacitor.CapacitorWebView> 换成
+  <com.moli.resume.MoliWebView>（继承自前者，额外屏蔽系统文本选择菜单）。
+
+  为什么用「同名布局覆盖」而不是改 node_modules 或反射替换：
+  - BridgeActivity 里写死 setContentView(R.layout.bridge_layout_main)，
+    而 app 模块的同名资源会**覆盖**库模块的，这是 AGP 的标准行为；
+  - 不改 node_modules，重装依赖不会丢失；
+  - 不用反射替换 WebView 实例，避免与 Bridge 内部持有的引用脱节。
+
+  ⚠️ Capacitor 升级时要回来核对：新增的 webview 属性/结构需要同步进来。
+  当前对齐版本：@capacitor/android 6.2.4
+-->
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context="com.getcapacitor.BridgeActivity">
+
+    <com.moli.resume.MoliWebView
+        android:id="@+id/webview"
+        android:layout_width="fill_parent"
+        android:layout_height="fill_parent" />
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

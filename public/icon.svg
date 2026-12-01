@@ -1,9 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- 品牌深绿圆角方底（maskable 安全区居中，四周留白） -->
+  <!--
+    墨历应用图标：与应用内 logo 一致（青绿底 + 白色羽毛）
+    - 应用内是 lucide 的 Feather 图标（stroke 线稿），这里按同样几何绘制
+    - 底色 #0f766e 取自主色 --primary（173 62% 26%）
+    - 羽毛画在中心安全区内（自适应图标会裁掉四周约 18%）
+  -->
   <rect x="0" y="0" width="512" height="512" fill="#0f766e"/>
-  <rect x="72" y="72" width="368" height="368" rx="80" fill="#0f766e"/>
-  <g transform="translate(256 256) scale(12) translate(-16 -16)">
-    <path d="M10 8v14a2 2 0 0 0 2 2h10" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M14.5 8 10 12.5 5.5 8" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(16 4) rotate(45) translate(-16 -4) scale(0.55)"/>
+
+  <!-- 羽毛主体：单笔轮廓 + 羽轴 + 分叉，居中缩放 -->
+  <g transform="translate(256 256) scale(15) translate(-12 -12)"
+     fill="none" stroke="#ffffff" stroke-width="1.7"
+     stroke-linecap="round" stroke-linejoin="round">
+    <!-- 羽毛轮廓 -->
+    <path d="M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z"/>
+    <!-- 羽轴（从尖端斜向右下） -->
+    <path d="M16 8 2 22"/>
+    <!-- 分叉 -->
+    <path d="M17.5 15H9"/>
   </g>
 </svg>

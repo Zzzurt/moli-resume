@@ -23,6 +23,7 @@ import { useSettings } from '@/hooks/useSettings'
 import {
   aiAssist,
   aiErrorMessage,
+  configFromSettings,
   isAbortedError,
   jdAnalyze,
   type JdReport,
@@ -145,7 +146,7 @@ export function JdMatchDialog({
     setCards({})
     try {
       const r = await jdAnalyze(
-        { baseUrl: settings.aiBaseUrl, apiKey: settings.aiApiKey, model: settings.aiModel },
+        configFromSettings(settings),
         fullMarkdown,
         jd,
         { onDelta: (partial) => setLive(partial), signal: ac.signal }
@@ -191,7 +192,7 @@ export function JdMatchDialog({
     rewriteAborts.current.set(i, ac)
     try {
       const after = await aiAssist(
-        { baseUrl: settings.aiBaseUrl, apiKey: settings.aiApiKey, model: settings.aiModel },
+        configFromSettings(settings),
         'ask',
         loc.markdown,
         s.instruction,
@@ -225,7 +226,7 @@ export function JdMatchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto scrollbar-thin">
+      <DialogContent className="safe-max-h max-w-2xl overflow-y-auto scrollbar-thin">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ScanSearch className="size-4 text-primary" />
@@ -299,7 +300,7 @@ export function JdMatchDialog({
             ) : loading ? (
               /* 连接阶段整块占位（此前是空白真空档）；流式开始后进度条转紧凑模式随内容滚动 */
               live ? (
-                <div className="max-h-[52vh] overflow-auto pr-1 scrollbar-thin">
+                <div className="safe-max-h-inner overflow-auto pr-1 scrollbar-thin">
                   <AiProgress label="分析中…" chars={live.length} compact />
                   <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
                     {live}
@@ -327,7 +328,7 @@ export function JdMatchDialog({
                 </div>
               )
             ) : report ? (
-              <div className="max-h-[58vh] overflow-auto pr-1 scrollbar-thin">
+              <div className="safe-max-h-inner overflow-auto pr-1 scrollbar-thin">
                 {/* 匹配总评 */}
                 <SectionTitle>匹配总评</SectionTitle>
                 <p className="mt-1.5 text-xs leading-relaxed">{renderInline(report.summary, 's')}</p>

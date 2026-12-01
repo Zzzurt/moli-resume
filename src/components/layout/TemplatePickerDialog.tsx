@@ -30,7 +30,7 @@ export function TemplatePickerDialog({
 }: TemplatePickerDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto scrollbar-thin">
+      <DialogContent className="safe-max-h max-w-3xl overflow-y-auto scrollbar-thin">
         <DialogHeader>
           <DialogTitle>切换模板</DialogTitle>
           <DialogDescription>

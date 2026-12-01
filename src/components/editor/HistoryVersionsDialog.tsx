@@ -56,7 +56,7 @@ export function HistoryVersionsDialog({ open, onOpenChange, resumeId, onRestore 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[80vh] max-w-xl overflow-y-auto scrollbar-thin">
+        <DialogContent className="safe-max-h max-w-xl overflow-y-auto scrollbar-thin">
           <DialogHeader>
             <DialogTitle>历史版本</DialogTitle>
             <DialogDescription>

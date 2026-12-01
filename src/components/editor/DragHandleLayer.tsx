@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { Editor } from '@tiptap/react'
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model'
 import {
@@ -98,11 +98,32 @@ export function DragHandleLayer({ editor, containerRef }: DragHandleLayerProps) 
     []
   )
 
-  /* 手柄跟随鼠标所在块 */
+  /** 根据视口坐标定位所在的顶层块，并把手柄贴到该块左侧 */
+  const locateBlockAt = useCallback(
+    (clientX: number, clientY: number): boolean => {
+      const posInfo = editor.view.posAtCoords({ left: clientX, top: clientY })
+      if (!posInfo) return false
+      const $pos = editor.state.doc.resolve(posInfo.pos)
+      if ($pos.depth < 1) return false
+      const index = $pos.index(0)
+      const el = getBlockEls(editor)[index]
+      if (!el) return false
+      const rect = el.getBoundingClientRect()
+      setHandle({ index, top: rect.top + rect.height / 2 - 11, left: Math.max(rect.left - 32, 2) })
+      return true
+    },
+    [editor]
+  )
+
+  /* 鼠标：手柄跟随指针所在块。
+     触屏没有 hover，另行用长按唤出（见下一个 effect）。 */
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
-    const onMove = (e: MouseEvent) => {
+
+    const onMove = (e: PointerEvent) => {
+      // 触屏不走这条路径：滑动选中文字时手柄跟着跳会很干扰
+      if (e.pointerType !== 'mouse') return
       const target = e.target as HTMLElement
       // 悬停在手柄/菜单自身时保持显示
       if (target.closest('.drag-handle') || target.closest('.block-menu')) return
@@ -112,19 +133,63 @@ export function DragHandleLayer({ editor, containerRef }: DragHandleLayerProps) 
         setHandle(null)
         return
       }
-      const posInfo = editor.view.posAtCoords({ left: e.clientX, top: e.clientY })
-      if (!posInfo) return
-      const $pos = editor.state.doc.resolve(posInfo.pos)
-      if ($pos.depth < 1) return
-      const index = $pos.index(0)
-      const el = getBlockEls(editor)[index]
-      if (!el) return
-      const rect = el.getBoundingClientRect()
-      setHandle({ index, top: rect.top + rect.height / 2 - 11, left: Math.max(rect.left - 32, 2) })
+      locateBlockAt(e.clientX, e.clientY)
     }
-    container.addEventListener('mousemove', onMove)
-    return () => container.removeEventListener('mousemove', onMove)
-  }, [editor, containerRef, menu])
+
+    container.addEventListener('pointermove', onMove)
+    return () => container.removeEventListener('pointermove', onMove)
+  }, [editor, containerRef, menu, locateBlockAt])
+
+  /* 触屏：长按 500ms 唤出块手柄。
+     手机上没有任何 hover 可依赖，长按是移动端「块操作」的通用手势。
+     期间若手指移动超过 10px 或抬起，就取消（那是滑动选中或滚动，不是长按）。 */
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    let timer: number | undefined
+    let origin: { x: number; y: number } | null = null
+
+    const cancel = () => {
+      if (timer) window.clearTimeout(timer)
+      timer = undefined
+      origin = null
+    }
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      const target = e.target as HTMLElement
+      // 手柄自身与浮层内的操作不触发长按
+      if (target.closest('.drag-handle') || target.closest('.block-menu')) return
+      if (target.closest('.bubble-toolbar')) return
+      cancel()
+      origin = { x: e.clientX, y: e.clientY }
+      timer = window.setTimeout(() => {
+        if (origin && locateBlockAt(origin.x, origin.y)) {
+          // 轻震一下，让用户知道块操作已就绪（部分机型/权限下静默失败，不影响主流程）
+          navigator.vibrate?.(12)
+        }
+        timer = undefined
+      }, 500)
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (!origin) return
+      if (Math.abs(e.clientX - origin.x) > 10 || Math.abs(e.clientY - origin.y) > 10) cancel()
+    }
+
+    container.addEventListener('pointerdown', onDown, { passive: true })
+    container.addEventListener('pointermove', onMove, { passive: true })
+    container.addEventListener('pointerup', cancel, { passive: true })
+    container.addEventListener('pointercancel', cancel, { passive: true })
+    return () => {
+      cancel()
+      container.removeEventListener('pointerdown', onDown)
+      container.removeEventListener('pointermove', onMove)
+      container.removeEventListener('pointerup', cancel)
+      container.removeEventListener('pointercancel', cancel)
+    }
+  }, [containerRef, locateBlockAt])
 
   /* 滚动时隐藏手柄（fixed 定位会失真） */
   useEffect(() => {
@@ -138,25 +203,27 @@ export function DragHandleLayer({ editor, containerRef }: DragHandleLayerProps) 
   /* 菜单外点击关闭 */
   useEffect(() => {
     if (!menu) return
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (!(e.target as HTMLElement).closest('.block-menu') && !(e.target as HTMLElement).closest('.drag-handle')) {
         setMenu(null)
       }
     }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
   }, [menu])
 
-  const onHandleDown = (e: React.MouseEvent) => {
+  const onHandleDown = (e: React.PointerEvent) => {
     if (!handle) return
     e.preventDefault()
+    /* 触屏上 pointerdown 默认会触发滚动/选中，这里接管后必须阻止默认行为 */
+    e.stopPropagation()
     /* 捕获非空快照：onUp 是提升的函数声明，TS 无法把外层的 null 检查带进它的闭包 */
     const at = handle
     const fromIndex = at.index
     dragRef.current = { fromIndex, startY: e.clientY, moved: false }
     setDragging(true)
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const d = dragRef.current
       if (!d) return
       if (Math.abs(ev.clientY - d.startY) > 4) d.moved = true
@@ -184,8 +251,9 @@ export function DragHandleLayer({ editor, containerRef }: DragHandleLayerProps) 
 
     /* detach / onUp 用函数声明（提升），避免互相引用时的声明顺序问题 */
     function detach() {
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
       dragCleanupRef.current = null
     }
 
@@ -209,8 +277,9 @@ export function DragHandleLayer({ editor, containerRef }: DragHandleLayerProps) 
       detach()
       dragRef.current = null
     }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
 
   /* ---------- 块菜单操作 ---------- */
@@ -243,7 +312,7 @@ export function DragHandleLayer({ editor, containerRef }: DragHandleLayerProps) 
           title="拖拽移动 · 点击打开块菜单"
           aria-label="块操作：拖拽移动或点击打开菜单"
           style={{ left: handle.left, top: handle.top }}
-          onMouseDown={onHandleDown}
+          onPointerDown={onHandleDown}
         >
           <GripVertical className="size-3.5" />
         </button>

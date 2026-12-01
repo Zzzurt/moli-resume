@@ -32,7 +32,15 @@ export default function App() {
       <ErrorBoundary>
         <RouterProvider router={router} />
       </ErrorBoundary>
-      <Toaster position="top-center" richColors />
+      {/* Toast 需要避开状态栏（edge-to-edge 下默认贴顶会盖住系统图标）。
+          offset 让出安全区 + 一点呼吸；mobileOffset 覆盖窄屏。
+          CSS 变量由 MainActivity 注入，Web 环境回落到 0。 */}
+      <Toaster
+        position="top-center"
+        richColors
+        offset={{ top: 'calc(var(--safe-top) + 8px)' }}
+        mobileOffset={{ top: 'calc(var(--safe-top) + 8px)' }}
+      />
     </SettingsProvider>
   )
 }

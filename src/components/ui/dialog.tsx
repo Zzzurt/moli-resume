@@ -32,7 +32,20 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg',
+        /* ===== 安全区适配（Android edge-to-edge 必改）=====
+           原实现：top-[50%] + translate-y-[-50%]，相对**整个视口**居中。
+           edge-to-edge 下该视口包含状态栏区域，于是较高的弹窗会向上溢出
+           到状态栏里——设置页、模板选择、历史版本、JD 匹配都会「顶到」
+           系统图标下面，顶部按钮点不到。
+
+           现改为：先用安全区把可用区域缩出来，再在这个区域内居中。
+           - top 动态下移半个 --safe-top、上移半个 --safe-bottom，
+             使视觉重心落在「安全区内」而不是物理屏幕上
+           - max-h 兜底：内容超高时弹窗内部滚动，而不是被裁掉或顶出屏幕 */
+        'fixed left-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200',
+        'top-[calc(50%_+_var(--safe-top)_/_2_-_var(--safe-bottom)_/_2)]',
+        'max-h-[calc(var(--app-height)_-_var(--safe-top)_-_var(--safe-bottom)_-_16px)] overflow-y-auto scrollbar-thin',
+        'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg',
         className
       )}
       {...props}
