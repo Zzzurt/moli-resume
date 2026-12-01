@@ -21,6 +21,8 @@ Node.js ≥ 18。
 
 ### Android App
 
+从 [Releases](https://github.com/Zzzurt/moli-resume/releases) 下载 APK（Android 7.0+），或本地构建：
+
 ```bash
 npm run android:apk       # 调试包
 npm run android:release   # 正式签名包
