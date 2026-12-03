@@ -82,23 +82,81 @@
   }
 }
 
-/* 细滚动条 */
+/* 细滚动条
+   ⚠️⚠️ 这个文件里踩过一个隐蔽的坑，改之前务必读完：
+   Chromium 121+ 只要声明了标准属性 `scrollbar-width`，就会**完全接管**
+   滚动条渲染，同元素上的 `::-webkit-scrollbar*` 伪元素**整组失效**。
+   之前 `.scrollbar-thin` 同时写了 scrollbar-width 和 ::-webkit-scrollbar，
+   于是那些 webkit 规则（包括「横向高度归零」）从头到尾没生效过——
+   表现就是「改了 CSS，App 里的横条依旧」。 */
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--muted-foreground) / 0.28) transparent;
   }
-  .scrollbar-thin::-webkit-scrollbar {
+
+  /* Web 端需要细滚动条时用它（只走 webkit 分支，不写 scrollbar-width，
+     否则又是一次「标准属性接管 → webkit 失效」）。
+     横向高度归零：内容横滑即可，不需要在底部多画一条线。 */
+  .scrollbar-webkit-thin::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
-  .scrollbar-thin::-webkit-scrollbar-thumb {
+  .scrollbar-webkit-thin::-webkit-scrollbar-thumb {
     background: hsl(var(--muted-foreground) / 0.28);
     border-radius: 4px;
   }
-  .scrollbar-thin::-webkit-scrollbar-track {
+  .scrollbar-webkit-thin::-webkit-scrollbar-track {
     background: transparent;
   }
+  .scrollbar-webkit-thin::-webkit-scrollbar:horizontal {
+    height: 0;
+    display: none;
+  }
+}
+
+/* ============================================================
+   原生壳（Android App）：彻底不画滚动条
+   ------------------------------------------------
+   手机上不存在「拖动滚动条精细定位」这种操作，横竖都是手指滑，
+   可见滚动条只会带来副作用：横向那一条会变成页面底部一条与内容
+   无关的横线（用户反馈的「二级页面最下面那条横条」）。
+   `scrollbar-width: none` 已验证：横向/纵向占位都为 0，且**不占布局**，
+   滚动能力完全保留。
+
+   用 !important 是因为 Tailwind 的 .scrollbar-thin 会按需加载，
+   优先级不稳定；这里要的是在 App 内无条件生效。
+   Web 端不受影响（桌面仍需要滚动提示）。 */
+html.is-native,
+html.is-native * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+html.is-native::-webkit-scrollbar,
+html.is-native *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
+/* ============================================================
+   原生壳（Android App）：横向滚动条一律不画
+   ------------------------------------------------
+   手机上不存在「拖着横向滚动条精细拖动」这种操作，横滑即可；
+   留着它只会让页面底部多出一条与内容无关的横线。
+   这里在原生壳里做**全局**兜底（含弹窗、列表、编辑器、下拉菜单），
+   防止任何一个容器在真机特有的宽度/字号下凑出 1px 横向溢出又画出横条。
+   Web 端不受影响（桌面确实需要横向滚动提示）。
+   ============================================================ */
+html.is-native,
+html.is-native * {
+  /* Firefox / 新版标准 */
+  scrollbar-width: thin;
+}
+html.is-native::-webkit-scrollbar:horizontal,
+html.is-native *::-webkit-scrollbar:horizontal {
+  height: 0;
+  display: none;
 }
 
 /* ============================================================

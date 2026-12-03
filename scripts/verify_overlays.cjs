@@ -128,18 +128,49 @@ const SAFE_BOTTOM = 20
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForTimeout(500)
 
-  /** 断言当前打开的弹窗完全落在安全区内 */
+  /** 断言当前打开的弹窗落在安全区内
+   *
+   *  ⚠️ 判定语义说明（贴底面板改动后）：
+   *  手机端弹窗故意做成**贴底面板**——矩形底边要严丝合缝贴住屏幕底边。
+   *  这不是 bug：居中版本会在弹窗下方留下一道缝，而遮罩层是全屏深色，
+   *  那道缝里露出遮罩，看起来就是「页面最下面一条灰色横条」（真机反馈）。
+   *  所以这里不断言「矩形底边让开安全区」，而断言：
+   *    1. 顶部不进入状态栏
+   *    2. 矩形底边不越过屏幕（贴底 = vh 是合法的）
+   *    3. **滚到底后**，最后一个可见内容不进入手势条区域
+   *       （注意必须先滚动：否则量到的是视口外未滚入的内容，无意义）
+   */
   const assertDialogSafe = async (label) => {
+    // 先滚到底，才能量到"最底部真实可见的内容"
+    await page.evaluate(() => {
+      const el = document.querySelector('[role="dialog"]')
+      if (el) el.scrollTop = el.scrollHeight
+    })
+    await page.waitForTimeout(350)
+
     const box = await page.evaluate(
       ({ t, b }) => {
         const el = document.querySelector('[role="dialog"]')
         if (!el) return null
         const r = el.getBoundingClientRect()
+        const vh = window.innerHeight
+        // 只统计**当前可见**（在弹窗可视框内）的内容元素
+        const visTop = r.top
+        const visBottom = Math.min(r.bottom, vh)
+        let contentBottom = visTop
+        for (const n of el.querySelectorAll('*')) {
+          const nr = n.getBoundingClientRect()
+          if (nr.width === 0 || nr.height === 0) continue
+          // 跳过完全在可视区外的（滚动容器的溢出内容）
+          if (nr.bottom <= visTop || nr.top >= visBottom) continue
+          if (nr.bottom > contentBottom) contentBottom = nr.bottom
+        }
         return {
           top: Math.round(r.top),
           bottom: Math.round(r.bottom),
           height: Math.round(r.height),
-          vh: window.innerHeight,
+          contentBottom: Math.round(contentBottom),
+          vh,
           safeTop: t,
           safeBottom: b,
         }
@@ -152,15 +183,20 @@ const SAFE_BOTTOM = 20
     }
     // 顶部不得进入状态栏区域（允许 2px 容差）
     check(`${label}：顶部不进入状态栏`, box.top >= box.safeTop - 2, `top=${box.top}px (安全区 ${box.safeTop})`)
-    // 底部不得越过手势条
+    // 矩形底边不得越过屏幕（贴底面板 = vh 是合法的）
     check(
-      `${label}：底部不压手势条`,
-      box.bottom <= box.vh - box.safeBottom + 2,
-      `bottom=${box.bottom}px (视口 ${box.vh}, 安全区 ${box.safeBottom})`
+      `${label}：底部不越过屏幕`,
+      box.bottom <= box.vh + 2,
+      `bottom=${box.bottom}px (视口 ${box.vh})`
     )
-    // 高度必须为正值且未超出可用区
-    const usable = box.vh - box.safeTop - box.safeBottom
-    check(`${label}：高度在可用区内`, box.height > 0 && box.height <= usable + 4, `h=${box.height}px (可用 ${usable})`)
+    // 滚到底后，可见内容不得进入手势条区域
+    check(
+      `${label}：内容不压手势条`,
+      box.contentBottom <= box.vh - box.safeBottom + 2,
+      `可见内容底=${box.contentBottom}px (手势区下界 ${box.vh - box.safeBottom})`
+    )
+    // 高度必须为正值
+    check(`${label}：高度有效`, box.height > 0, `h=${box.height}px`)
   }
 
   const closeDialog = async () => {

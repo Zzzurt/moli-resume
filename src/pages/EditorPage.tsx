@@ -196,7 +196,7 @@ export function EditorPage() {
         // 保存失败：保持 dirty，8 秒后自动重试；固定 id 的 toast 避免连续弹窗堆积
         if (cancelled) return
         setSaving(false)
-        toast.error('自动保存失败，将自动重试（请检查浏览器存储空间）', { id: 'autosave-failed' })
+        toast.error('自动保存失败，将自动重试（请检查本机存储空间）', { id: 'autosave-failed' })
         window.clearTimeout(saveRetryTimer.current)
         saveRetryTimer.current = window.setTimeout(() => setSaveRetry((t) => t + 1), 8000)
       })

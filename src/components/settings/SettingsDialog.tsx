@@ -28,7 +28,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { chatCompletion, aiErrorMessage, configFromSettings } from '@/lib/aiService'
 import { AI_PRESETS } from '@/lib/aiPresets'
 import { exportBackup, importBackup, type BackupFile } from '@/lib/db'
-import { downloadFile, parseJson, pickTextFile } from '@/lib/fileIO'
+import { downloadFile, isNativeApp, parseJson, pickTextFile } from '@/lib/fileIO'
 import type { AiProfile, LayoutMode, PaperTone } from '@/types'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -145,7 +145,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
     if (!data) return
     try {
       await importBackup(data)
-      toast.success('数据已恢复，即将刷新页面')
+      toast.success('数据已恢复，即将重新载入')
       window.setTimeout(() => window.location.reload(), 800)
     } catch (e) {
       toast.error(`恢复失败：${e instanceof Error ? e.message : '未知错误'}`)
@@ -158,7 +158,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>设置</DialogTitle>
-          <DialogDescription>AI 模型接入与本地数据管理，全部数据仅存于本浏览器。</DialogDescription>
+          <DialogDescription>AI 模型接入与本地数据管理，全部数据仅保存在本机。</DialogDescription>
         </DialogHeader>
 
         {/* AI 接入 */}
@@ -297,7 +297,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                   update('aiApiKey', e.target.value)
                   setTestOk(false)
                 }}
-                placeholder="sk-…（仅保存在本机 IndexedDB）"
+                placeholder="sk-…（仅保存在本机）"
                 className="h-8 pr-9 font-mono text-xs"
                 autoComplete="off"
               />
@@ -486,16 +486,26 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
             </Button>
           </div>
           {/* 数据按站点(origin)隔离：localhost 与 127.0.0.1 是两个不同站点，
-              换地址访问会"看起来数据没了"。这里把当前站点摆明，便于自行判断 */}
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            当前数据绑定在此站点：
-            <code className="ml-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-              {typeof window !== 'undefined' ? window.location.origin : ''}
-            </code>
-            <br />
-            浏览器按站点隔离本地数据，换一个地址（如把 localhost 换成 127.0.0.1）会读到另一份空数据，
-            请始终用同一个地址打开。
-          </p>
+              换地址访问会"看起来数据没了"。这里把当前站点摆明，便于自行判断。
+              ⚠️ 仅 Web 端显示：App 里的地址是 https://localhost（WebView 本地服务），
+              对用户毫无意义，摆出来反而像网页。 */}
+          {!isNativeApp() && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              当前数据绑定在此站点：
+              <code className="ml-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+                {typeof window !== 'undefined' ? window.location.origin : ''}
+              </code>
+              <br />
+              浏览器按站点隔离本地数据，换一个地址（如把 localhost 换成 127.0.0.1）会读到另一份空数据，
+              请始终用同一个地址打开。
+            </p>
+          )}
+          {/* App 端只需要一句符合使用场景的提醒，不出现任何地址概念 */}
+          {isNativeApp() && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              数据仅保存在本机，卸载应用或清除应用数据会导致丢失，建议定期导出备份。
+            </p>
+          )}
         </section>
       </DialogContent>
       </Dialog>

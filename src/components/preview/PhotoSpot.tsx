@@ -163,7 +163,7 @@ export function PhotoSpot({
           />
         </div>
       ) : (
-        <button className="photo-empty" onClick={pick} title="上传证件照">
+        <button className="photo-empty" onClick={pick} title="添加证件照">
           <Camera className="size-4" />
           <span>证件照</span>
         </button>

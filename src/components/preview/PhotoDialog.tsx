@@ -81,7 +81,7 @@ export function PhotoDialog({
             <Camera className="size-4 text-primary" /> 证件照
           </DialogTitle>
           <DialogDescription>
-            照片仅保存在本机，不上传服务器。上传后可在预览里直接拖拽移动。
+            照片仅保存在本机，不会上传到任何服务器。添加后可在预览里直接拖拽移动。
           </DialogDescription>
         </DialogHeader>
 
@@ -102,7 +102,7 @@ export function PhotoDialog({
                 className="flex size-24 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground transition-colors hover:border-primary hover:text-primary"
               >
                 <Camera className="size-5" />
-                <span className="text-[11px]">上传</span>
+                <span className="text-[11px]">添加</span>
               </button>
             )}
           </div>

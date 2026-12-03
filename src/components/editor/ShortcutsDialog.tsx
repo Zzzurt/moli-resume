@@ -38,7 +38,7 @@ export function ShortcutsDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="safe-max-h max-w-lg overflow-y-auto scrollbar-thin">
+      <DialogContent className="safe-max-h max-w-lg overflow-y-auto overflow-x-hidden scrollbar-thin">
         <DialogHeader>
           <DialogTitle>快捷键与输入规则</DialogTitle>
           <DialogDescription>直接打 Markdown 语法即时转换，无需菜单。</DialogDescription>

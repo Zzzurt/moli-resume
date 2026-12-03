@@ -30,7 +30,9 @@ export function TemplatePickerDialog({
 }: TemplatePickerDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="safe-max-h max-w-3xl overflow-y-auto scrollbar-thin">
+      {/* overflow-x-hidden：见 ui/dialog.tsx 的说明——只写纵向滚动会让横向
+          隐式变成 auto，任何 1px 溢出都会在底部画出横向滚动条 */}
+      <DialogContent className="safe-max-h max-w-3xl overflow-y-auto overflow-x-hidden scrollbar-thin">
         <DialogHeader>
           <DialogTitle>切换模板</DialogTitle>
           <DialogDescription>

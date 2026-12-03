@@ -295,7 +295,7 @@ export function ListPage() {
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {loading
                   ? '读取中…'
-                  : `${resumes.length} 份文档 · 数据仅保存在本浏览器`}
+                  : `${resumes.length} 份文档 · 数据仅保存在本机`}
               </p>
             </div>
             {/* 空状态时隐藏顶栏操作组：与中央引导按钮功能重复，把焦点留给引导区。

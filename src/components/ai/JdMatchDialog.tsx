@@ -31,6 +31,7 @@ import {
 } from '@/lib/aiService'
 import type { DocRange } from '@/components/editor/TiptapEditor'
 import { cn } from '@/lib/utils'
+import { useIsTouch } from '@/hooks/useMediaQuery'
 import { AiProgress } from '@/components/ai/AiProgress'
 import { DiffLines, lineParts } from '@/components/ai/DiffLines'
 
@@ -110,6 +111,8 @@ export function JdMatchDialog({
   onApplyRewrite,
 }: JdMatchDialogProps) {
   const { settings } = useSettings()
+  /** 触屏设备没有 Ctrl 键：「Ctrl+Enter」提示在手机上属于无效信息 */
+  const touch = useIsTouch()
   const [jd, setJd] = useState('')
   const [loading, setLoading] = useState(false)
   const [report, setReport] = useState<JdReport | null>(null)
@@ -226,7 +229,7 @@ export function JdMatchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="safe-max-h max-w-2xl overflow-y-auto scrollbar-thin">
+      <DialogContent className="safe-max-h max-w-2xl overflow-y-auto overflow-x-hidden scrollbar-thin">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ScanSearch className="size-4 text-primary" />
@@ -257,7 +260,9 @@ export function JdMatchDialog({
               className="w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-foreground">Ctrl+Enter 开始分析</span>
+              <span className="text-[11px] text-muted-foreground">
+                {touch ? '点击右侧按钮开始分析' : 'Ctrl+Enter 开始分析'}
+              </span>
               <Button
                 size="sm"
                 className="h-7 gap-1 text-xs"

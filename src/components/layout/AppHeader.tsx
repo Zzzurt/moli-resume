@@ -39,6 +39,7 @@ import {
 import { TEMPLATES, type TemplateId } from '@/types'
 import { useSettings } from '@/hooks/useSettings'
 import { useMediaQuery, NARROW_QUERY } from '@/hooks/useMediaQuery'
+import { isNativeApp } from '@/lib/fileIO'
 import { SettingsDialog } from '@/components/settings/SettingsDialog'
 import { TemplatePickerDialog } from '@/components/layout/TemplatePickerDialog'
 import { cn } from '@/lib/utils'
@@ -161,6 +162,8 @@ export function AppHeader({
   const currentAccent = settings.accentColor
   /** <768px：完整操作组实测需 768px，以下折叠进「更多」，只留导出 PDF 作主动作 */
   const compact = useMediaQuery(NARROW_QUERY)
+  /** 原生壳里没有打印对话框：文字版 PDF（window.print）与快捷键说明都不该出现 */
+  const native = isNativeApp()
 
   /** 文件类操作：桌面下拉与窄屏「更多」共用 */
   const fileItems = (
@@ -169,7 +172,7 @@ export function AppHeader({
           必须在这里给一个不依赖预览的入口 */}
       {onPhoto && (
         <DropdownMenuItem onClick={onPhoto}>
-          <ImageIcon className="size-4" /> {hasPhoto ? '更换证件照' : '上传证件照'}
+          <ImageIcon className="size-4" /> {hasPhoto ? '更换证件照' : '添加证件照'}
         </DropdownMenuItem>
       )}
       <DropdownMenuItem onClick={onImportMd}>
@@ -184,7 +187,7 @@ export function AppHeader({
           <FileImage className="size-4" /> 导出长图 PNG
         </DropdownMenuItem>
       )}
-      {onExportPrintPdf && (
+      {onExportPrintPdf && !native && (
         <DropdownMenuItem onClick={onExportPrintPdf}>
           <FileType2 className="size-4" /> 导出文字版 PDF
         </DropdownMenuItem>
@@ -199,7 +202,8 @@ export function AppHeader({
           <History className="size-4" /> 历史版本
         </DropdownMenuItem>
       )}
-      {onShortcuts && (
+      {/* 快捷键表以 Ctrl 组合为主，手机上没有物理键盘，摆出来是纯 Web 味 */}
+      {onShortcuts && !native && (
         <DropdownMenuItem onClick={onShortcuts}>
           <Keyboard className="size-4" /> 快捷键与输入规则
         </DropdownMenuItem>

@@ -69,6 +69,21 @@ public class MainActivity extends BridgeActivity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
+        /* ---------- 关键：关掉系统栏的「对比度保护」灰带 ----------
+           Android 10(29) 起，把状态栏/导航栏设成 TRANSPARENT 后，系统会担心
+           白色手势条/导航图标在浅色内容上看不见，于是**自动**铺一层半透明
+           灰黑色 scrim。它贯通整屏、贴着屏幕最底边、不可交互、无滑块，
+           看起来就是「二级页面最下面那条横条」——而且是原生层的，改 CSS
+           永远修不掉，只在浅色主题 + 透明导航栏时出现。
+
+           isNavigationBarContrastEnforced(false)：明确不要这层遮罩。
+           我们的 UI 自己按 --safe-bottom 让出了手势区（下方是纯背景色），
+           手势条的可读性由界面底色保证，不需要系统再叠一层。 */
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getWindow().setNavigationBarContrastEnforced(false);
+            getWindow().setStatusBarContrastEnforced(false);
+        }
+
         final WebView webView = getBridge() != null ? getBridge().getWebView() : null;
 
         /* ---------- 1. insets 监听挂到 root content ----------
@@ -180,22 +195,34 @@ public class MainActivity extends BridgeActivity {
         webView.post(() -> webView.evaluateJavascript(js, null));
     }
 
-    /** 按应用深浅色切换状态栏图标颜色（深色底配浅色图标） */
+    /** 按应用深浅色切换系统栏图标颜色（深色底配浅色图标）
+     *
+     *  ⚠️ 导航栏图标必须一起处理：上面关掉了 navigationBarContrastEnforced 的
+     *  对比度灰带，系统不再自动为浅色底垫深色 scrim 来衬托白色手势条。
+     *  若只切状态栏、不管导航栏，浅色主题下白色手势条会落在米白背景上——
+     *  虽然不致命，但会「看不见手势条」。这里让导航栏图标跟随主题明暗。 */
     public void setStatusBarIconsDark(boolean dark) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {
-                int appearance = dark ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0;
-                c.setSystemBarsAppearance(
-                        appearance, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+                int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                int appearance = dark ? bars : 0;
+                c.setSystemBarsAppearance(appearance, bars);
             }
         } else {
             View decor = getWindow().getDecorView();
             int flags = decor.getSystemUiVisibility();
             if (dark) {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
             } else {
                 flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
             }
             decor.setSystemUiVisibility(flags);
         }

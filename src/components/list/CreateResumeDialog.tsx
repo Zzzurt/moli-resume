@@ -56,7 +56,7 @@ export function CreateResumeDialog({ open, onOpenChange, onCreated }: CreateResu
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="safe-max-h max-w-3xl overflow-y-auto scrollbar-thin">
+      <DialogContent className="safe-max-h max-w-3xl overflow-y-auto overflow-x-hidden scrollbar-thin">
         <DialogHeader>
           <DialogTitle>新建简历</DialogTitle>
           <DialogDescription>

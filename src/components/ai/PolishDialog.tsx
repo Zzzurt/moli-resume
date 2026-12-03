@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useSettings } from '@/hooks/useSettings'
+import { useIsTouch } from '@/hooks/useMediaQuery'
 import {
   aiErrorMessage,
   aiAssist,
@@ -51,6 +52,8 @@ export function PolishDialog({
   onApply,
 }: PolishDialogProps) {
   const { settings } = useSettings()
+  /** 触屏设备没有 Shift/Ctrl：键盘提示在手机上属于无效信息 */
+  const touch = useIsTouch()
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -151,7 +154,9 @@ export function PolishDialog({
               className="w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-xs leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-foreground">Enter 发送 · Shift+Enter 换行</span>
+              <span className="text-[11px] text-muted-foreground">
+                {touch ? '点击右侧按钮发送' : 'Enter 发送 · Shift+Enter 换行'}
+              </span>
               <Button
                 size="sm"
                 className="h-7 gap-1 text-xs"
