@@ -257,8 +257,8 @@ const SAFE_BOTTOM = 20
     }
 
     /* AI 助手：在编辑器工具条（不是顶栏「更多」菜单里）。
-       注意：未选中文本时该按钮是 disabled 的（设计如此），
-       所以先在三击选中一段正文，再展开菜单。
+       菜单本身随时可开；润色类模式需要选区，所以先三击选中一段正文，
+       再展开菜单点「提问」。语法检查 / JD 匹配无需选区。
        主战场弹窗 PolishDialog，max-w-2xl，内容会动态增长。 */
     const pm = page.locator('.editor-canvas .ProseMirror')
     if ((await pm.count()) > 0) {

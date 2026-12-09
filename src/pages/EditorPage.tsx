@@ -76,7 +76,7 @@ export function EditorPage() {
     fill: number
     fitted: boolean
     smartOnePage: boolean
-  }>({ pageCount: 1, density: 0, expand: 0, fill: 1, fitted: false, smartOnePage: true })
+  }>({ pageCount: 1, density: 0, expand: 0, fill: 0, fitted: false, smartOnePage: true })
   const pageMetricsRef = useRef(pageMetrics)
   /** 导出超页确认弹窗 */
   const [exportPageConfirm, setExportPageConfirm] = useState(false)
@@ -565,7 +565,6 @@ export function EditorPage() {
               ref={editorHandleRef}
               initialContent={initialContent}
               template={template}
-              saveState={saveState}
               checking={checking}
               onInit={handleInit}
               onDocChange={handleDocChange}
@@ -588,7 +587,6 @@ export function EditorPage() {
                 setJdMarkdown(md)
                 setJdMatchOpen(true)
               }}
-              pageMetrics={pageMetrics}
               accentColor={settings.accentColor}
               onActiveBlockChange={setActiveBlock}
               layoutClass={settings.layout === 'standard' ? '' : `layout-${settings.layout}`}
@@ -625,12 +623,54 @@ export function EditorPage() {
             accentColor={settings.accentColor}
             paperTone={settings.paperTone ?? 'white'}
             onMetrics={(m) => {
+              /* fill 0 且智能一页开着 = 还没量过（首帧上报），丢弃保住上一次的真值。
+                 智能一页关着时 fill 恒为 0（本来就不量），此时页数是真值，必须收。 */
+              if (m.fill === 0 && m.smartOnePage) return
               pageMetricsRef.current = m
               setPageMetrics(m)
             }}
           />
         </div>
       </div>
+      {/* 底部状态条：保存态 + 页数/填充率（原先在工具条右侧，390px 下会被截断）。
+          填充率 0 = 尚未量过（窄屏编辑标签下预览隐藏时不量），此时只显示页数。 */}
+      <div
+        className="flex h-7 shrink-0 items-center gap-2 border-t bg-card px-3 text-[11px] text-muted-foreground"
+        data-testid="editor-statusbar"
+      >
+        <span className="flex shrink-0 items-center gap-1.5">
+          {saveState === 'saving' ? (
+            <>
+              <Loader2 className="size-3 animate-spin" /> 保存中…
+            </>
+          ) : saveState === 'dirty' ? (
+            <>
+              <span className="size-1.5 rounded-full bg-warning" /> 待保存
+            </>
+          ) : (
+            <>
+              <span className="size-1.5 rounded-full bg-primary" /> 已保存
+            </>
+          )}
+        </span>
+        <span className="text-muted-foreground/50">|</span>
+        <span className="min-w-0 truncate font-mono">
+          {pageMetrics.pageCount > 1
+            ? `内容 ${pageMetrics.pageCount} 页${pageMetrics.smartOnePage ? '' : ' · 可开启智能一页'}`
+            : pageMetrics.fill >= 0.98
+              ? pageMetrics.fitted
+                ? pageMetrics.density > 0
+                  ? `已压缩至 1 页 · 密度档 ${pageMetrics.density}`
+                  : pageMetrics.expand > 0
+                    ? `已撑满至 1 页 · 舒展档 ${pageMetrics.expand}`
+                    : '已撑满至 1 页'
+                : '1 页'
+              : pageMetrics.fill > 0
+                ? `未满页 · 填充 ${Math.round(pageMetrics.fill * 100)}%`
+                : '1 页'}
+        </span>
+      </div>
+
       {/* 底部安全区：导航栏/手势条不压住编辑器最后一行与预览纸张 */}
       <div className="shrink-0" style={{ height: 'var(--safe-bottom)' }} aria-hidden />
 

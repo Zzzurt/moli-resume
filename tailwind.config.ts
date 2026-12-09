@@ -52,11 +52,30 @@ export default {
         },
       },
       borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)',
+        lg: '12px',
+        md: '8px',
+        sm: '6px',
       },
       fontFamily: {
+        /* 纸墨感字体：宋体（品牌/简历姓名/章节标题）+ 黑体（正文/UI） */
+        serif: [
+          'Noto Serif SC',
+          'Songti SC',
+          'SimSun',
+          'Georgia',
+          'Times New Roman',
+          'serif',
+        ],
+        sans: [
+          'Noto Sans SC',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'PingFang SC',
+          'Hiragino Sans GB',
+          'Microsoft YaHei',
+          'sans-serif',
+        ],
         mono: [
           'JetBrains Mono',
           'Cascadia Code',

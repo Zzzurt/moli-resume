@@ -235,13 +235,13 @@ export function AppHeader({
 
         {/* 标题行内编辑：窄屏占满剩余宽度；桌面固定 224px，但允许收缩——
             操作组不该被挤压（按钮文字会挤成两行），空间紧张时优先压缩标题。
-            实测：操作组自然宽约 515px + 返回键与内边距 ≈ 587px，
-            故 768px 视口下标题仍有 ~180px 可用 */}
+            桌面操作组已收成一层（模板 / 主题色 / 智能一页 / 导出 PDF / 更多），
+            自然宽约 400px，768px 视口下标题仍有 ~300px 可用 */}
         <div className={cn('group relative min-w-0 shrink', compact ? 'flex-1' : 'w-56 min-w-[7rem]')}>
           <Input
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
-            className="h-8 w-full border-transparent bg-transparent pl-2 pr-7 text-sm font-medium hover:border-input focus-visible:bg-background"
+            className="h-8 w-full border-transparent bg-transparent pl-2 pr-7 font-serif text-sm font-medium hover:border-input focus-visible:bg-background"
             aria-label="简历标题"
           />
           <PencilHint />
@@ -354,23 +354,6 @@ export function AppHeader({
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              {/* 导入导出 */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
-                    <MoreHorizontal className="size-3.5" />
-                    文件
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">{fileItems}</DropdownMenuContent>
-              </DropdownMenu>
-
-              {/* PDF 导出 */}
-              <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={exporting} onClick={onExportPdf}>
-                <Printer className="size-3.5" />
-                {exporting ? '导出中…' : '导出 PDF'}
-              </Button>
-
               {/* 智能一页 */}
               {onSmartOnePageChange && (
                 <Tooltip>
@@ -397,37 +380,41 @@ export function AppHeader({
                 </Tooltip>
               )}
 
-              <span className="mx-1 h-5 w-px bg-border" />
+              {/* PDF 导出（唯一主按钮） */}
+              <Button size="sm" className="h-8 gap-1.5 text-xs" disabled={exporting} onClick={onExportPdf}>
+                <Printer className="size-3.5" />
+                {exporting ? '导出中…' : '导出 PDF'}
+              </Button>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
+              {/* 更多：文件类操作 + 主题切换 + 设置（原先各占一个顶栏位） */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    aria-label="切换主题"
-                    onClick={toggleTheme}
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 text-xs"
+                    aria-label="更多操作"
+                    data-testid="header-more"
                   >
+                    <MoreHorizontal className="size-3.5" />
+                    更多
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                    文件
+                  </DropdownMenuLabel>
+                  {fileItems}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="gap-2" onClick={toggleTheme}>
                     {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{theme === 'dark' ? '切换浅色' : '切换深色'}</TooltipContent>
-              </Tooltip>
-
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    aria-label="设置"
-                    onClick={() => setSettingsOpen(true)}
-                  >
-                    <Settings className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>设置</TooltipContent>
-              </Tooltip>
+                    <span className="flex-1">{theme === 'dark' ? '切换浅色' : '切换深色'}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="gap-2" onClick={() => setSettingsOpen(true)}>
+                    <Settings className="size-4" /> 设置
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           )}
         </div>

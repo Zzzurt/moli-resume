@@ -17,7 +17,6 @@ import {
   Code2,
   Sparkles,
   SpellCheck2,
-  CircleCheck,
   Loader2,
   Heading1,
   Heading2,
@@ -62,6 +61,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { TemplateId } from '@/types'
@@ -90,25 +90,12 @@ export interface EditorHandle {
 interface TiptapEditorProps {
   initialContent: string
   template: TemplateId
-  saveState: 'saved' | 'saving' | 'dirty'
   checking?: boolean
   onInit: (json: string) => void
   onDocChange: (json: string) => void
   /** 触发 AI 助手（润色/优化/精简/排版/提问），作用于当前选区 */
   onAiRequest: (mode: AiMode) => void
   onGrammarCheck: () => void
-  /** 页面度量（来自 Preview 测量）：状态栏实时页数与智能一页状态 */
-  pageMetrics?: {
-    pageCount: number
-    density: number
-    /** 反向舒展档（内容不足一页时撑满用） */
-    expand: number
-    /** 内容占纸面比例（1 = 正好填满） */
-    fill: number
-    /** 智能一页是否实际做了调整（档位或缩放） */
-    fitted: boolean
-    smartOnePage: boolean
-  }
   /** 打开 JD 匹配分析（读全文，分析型不替换文档） */
   onJdMatch?: () => void
   /** 主题色覆盖（作用到画布模板 --rs-accent）；空 = 模板默认色 */
@@ -164,7 +151,7 @@ const TPL_CLASS: Record<TemplateId, string> = {
  * - 每个顶层块绑定 data-index，供预览点击反向定位
  */
 export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function TiptapEditor(
-  { initialContent, template, saveState, checking = false, onInit, onDocChange, onAiRequest, onGrammarCheck, onJdMatch, pageMetrics, accentColor, onActiveBlockChange, layoutClass = '' },
+  { initialContent, template, checking = false, onInit, onDocChange, onAiRequest, onGrammarCheck, onJdMatch, accentColor, onActiveBlockChange, layoutClass = '' },
   ref
 ) {
   // 稳定回调 ref（避免编辑器实例因闭包变化重建；赋值放 effect，不在渲染期改 ref）
@@ -213,7 +200,6 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
   const compact = useMediaQuery(NARROW_QUERY)
 
   /* ---------- 内部状态 ---------- */
-  const [hasSelection, setHasSelection] = useState(false)
   /** 悬浮工具栏锚点：above 表示放在选区上方（否则在下方） */
   const [bubblePos, setBubblePos] = useState<{
     x: number
@@ -415,10 +401,9 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
         onActiveBlockRef.current?.(topIndex)
       }
 
-      // 选区状态（供工具条按钮 & 悬浮工具栏）；与工具栏锚定共用这一次文本判定
+      // 选区文本（供悬浮工具栏锚定；AI 菜单不再用它做门控）
       const { to, empty } = editor.state.selection
       const text = empty ? '' : editor.state.doc.textBetween(from, to).trim()
-      setHasSelection(!!text)
       if (!anchorBubble(text)) {
         bubbleAnchorRef.current = null
         setBubblePos(null)
@@ -713,8 +698,8 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
-      {/* 工具条：左侧编辑动作、右侧保存态与页数，合成一条（不再单占一条状态栏）。
-          <768px 时语法检查 / JD 匹配 / 源码折叠进「更多」，避免换行把工具条撑高 */}
+      {/* 工具条：只剩编辑动作（撤销 / 重做 | AI 助手 / 源码或更多）。
+          保存态与填充率已移到底部状态条，工具条不再放任何状态信息。 */}
       <div
         className="flex h-11 shrink-0 items-center gap-1.5 overflow-hidden border-b px-3"
         data-testid="editor-toolbar"
@@ -748,11 +733,10 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              disabled={!hasSelection}
               aria-label="AI 助手"
               aria-pressed={false}
-              title={!hasSelection ? '先选中要处理的文本' : undefined}
-              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs text-primary transition-colors hover:bg-primary/10 disabled:pointer-events-none disabled:opacity-45"
+              title="润色 / 优化 / 精简等需先选中文本；语法检查与 JD 匹配直接可用"
+              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs text-primary transition-colors hover:bg-primary/10"
             >
               <Sparkles className="size-3.5" /> AI 助手
             </button>
@@ -766,6 +750,20 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
                 </div>
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={checking} className="gap-2" onClick={onGrammarCheck}>
+              {checking ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <SpellCheck2 className="size-4" />
+              )}
+              语法检查
+            </DropdownMenuItem>
+            {onJdMatch && (
+              <DropdownMenuItem className="gap-2" onClick={onJdMatch}>
+                <ScanSearch className="size-4" /> JD 匹配
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         {compact ? (
@@ -781,19 +779,6 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">
-              <DropdownMenuItem disabled={checking} className="gap-2" onClick={onGrammarCheck}>
-                {checking ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <SpellCheck2 className="size-4" />
-                )}
-                语法检查
-              </DropdownMenuItem>
-              {onJdMatch && (
-                <DropdownMenuItem className="gap-2" onClick={onJdMatch}>
-                  <ScanSearch className="size-4" /> JD 匹配
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem className="gap-2" onClick={toggleSourceMode}>
                 <FileCode2 className="size-4" />
                 <span className="flex-1">源码模式</span>
@@ -802,94 +787,14 @@ export const TiptapEditor = forwardRef<EditorHandle, TiptapEditorProps>(function
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <>
-            <Button2
-              disabled={checking}
-              onClick={onGrammarCheck}
-              label="语法检查"
-              icon={
-                checking ? <Loader2 className="size-3.5 animate-spin" /> : <SpellCheck2 className="size-3.5" />
-              }
-            />
-            {onJdMatch && (
-              <Button2 onClick={onJdMatch} label="JD 匹配" icon={<ScanSearch className="size-3.5" />} />
-            )}
-            <Button2
-              onClick={toggleSourceMode}
-              label="源码"
-              accent={sourceMode}
-              icon={<FileCode2 className="size-3.5" />}
-            />
-          </>
+          <Button2
+            onClick={toggleSourceMode}
+            label="源码"
+            accent={sourceMode}
+            icon={<FileCode2 className="size-3.5" />}
+          />
         )}
 
-        {/* 右侧：页数/撑满程度 + 保存态（信息价值高的常驻，块数已去除） */}
-        <span className="ml-auto flex min-w-0 shrink-0 items-center gap-2 pl-2">
-          {pageMetrics &&
-            (pageMetrics.pageCount > 1 ? (
-              <span
-                className="truncate text-xs font-medium text-warning"
-                title={
-                  pageMetrics.smartOnePage
-                    ? '内容较多，已保留多页排版：可精简内容，或关闭「智能一页」手动调整'
-                    : '开启「智能一页」可自动压缩至恰好一页'
-                }
-              >
-                内容 {pageMetrics.pageCount} 页{pageMetrics.smartOnePage ? '' : ' · 可开启智能一页'}
-              </span>
-            ) : pageMetrics.fill >= 0.98 ? (
-              pageMetrics.fitted ? (
-                <span
-                  className="truncate text-xs text-muted-foreground"
-                  title={
-                    pageMetrics.density > 0
-                      ? '智能一页已收紧排版密度，恰好一页'
-                      : pageMetrics.expand > 0
-                        ? '智能一页已放大行距与节距，撑满整页'
-                        : '智能一页已整体放大内容，撑满整页'
-                  }
-                >
-                  {pageMetrics.density > 0
-                    ? `已压缩至 1 页 · 密度档 ${pageMetrics.density}`
-                    : pageMetrics.expand > 0
-                      ? `已撑满至 1 页 · 舒展档 ${pageMetrics.expand}`
-                      : '已撑满至 1 页'}
-                </span>
-              ) : (
-                <span className="text-xs text-muted-foreground">1 页</span>
-              )
-            ) : pageMetrics.smartOnePage ? (
-              /* 内容明显不足一页：已尽力舒展 + 放大，但受"字号合理上限"约束，如实报出实际占比 */
-              <span
-                className="truncate text-xs text-muted-foreground"
-                title={`内容约 ${Math.round(pageMetrics.fill * 100)}% 页高。已把行距、节距与整体尺寸放到上限；再补充内容可让页面更饱满（字号继续放大会显得虚假）。`}
-              >
-                未满页 · 填充 {Math.round(pageMetrics.fill * 100)}%
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground">1 页</span>
-            ))}
-          <span
-            className={cn(
-              'flex shrink-0 items-center gap-1.5 text-xs',
-              saveState === 'saved' ? 'text-muted-foreground' : 'text-primary'
-            )}
-          >
-            {saveState === 'saving' ? (
-              <>
-                <Loader2 className="size-3 animate-spin" /> 保存中…
-              </>
-            ) : saveState === 'dirty' ? (
-              <>
-                <span className="size-1.5 rounded-full bg-primary" /> 待保存
-              </>
-            ) : (
-              <>
-                <CircleCheck className="size-3" /> 已保存
-              </>
-            )}
-          </span>
-        </span>
       </div>
 
       {/* 编辑区（块级 WYSIWYG 画布）；水平内边距留出拖拽手柄槽位，避免手柄被窗口边缘裁切。

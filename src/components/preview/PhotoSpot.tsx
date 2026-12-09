@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Camera, RefreshCw, Trash2 } from 'lucide-react'
+import { RefreshCw, Trash2 } from 'lucide-react'
 import { compressImage } from '@/lib/fileIO'
 import { toast } from 'sonner'
 
@@ -164,8 +164,7 @@ export function PhotoSpot({
         </div>
       ) : (
         <button className="photo-empty" onClick={pick} title="添加证件照">
-          <Camera className="size-4" />
-          <span>证件照</span>
+          <span>+ 证件照</span>
         </button>
       )}
       <input

@@ -3,63 +3,69 @@
 @tailwind utilities;
 
 /* ============================================================
-   主题变量：墨历 · 青瓷墨绿系
+   主题变量：墨历 · 纸墨感（paper-ink）
+   浅色：宣纸底 + 墨色字 + 深青点缀；深色：暖墨底，纸张永远白底。
    ============================================================ */
 @layer base {
   :root {
-    --background: 40 14% 97%;
-    --foreground: 25 10% 12%;
+    --background: 43 28% 95%;
+    --foreground: 30 4% 9%;
     --card: 0 0% 100%;
-    --card-foreground: 25 10% 12%;
+    --card-foreground: 30 4% 9%;
     --popover: 0 0% 100%;
-    --popover-foreground: 25 10% 12%;
-    --primary: 173 62% 26%;
+    --popover-foreground: 30 4% 9%;
+    --primary: 175 77% 26%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 40 12% 93%;
-    --secondary-foreground: 25 8% 20%;
-    --muted: 40 12% 93%;
-    --muted-foreground: 25 5% 44%;
-    --accent: 172 30% 92%;
-    --accent-foreground: 173 62% 20%;
-    --destructive: 0 72% 46%;
+    --secondary: 44 26% 92%;
+    --secondary-foreground: 28 8% 32%;
+    --muted: 44 26% 92%;
+    --muted-foreground: 32 6% 51%;
+    --accent: 164 30% 93%;
+    --accent-foreground: 175 77% 20%;
+    --destructive: 12 51% 47%;
     --destructive-foreground: 0 0% 100%;
     /* 语义化状态色：此前散落在组件里的 emerald/amber 硬编码色值统一收拢到这里，
        深浅色各一套，组件侧只用 text-success / bg-warning/15 这类语义类 */
     --success: 158 62% 30%;
-    --warning: 32 92% 40%;
+    --warning: 36 38% 50%;
     /* 行级 diff 的“重色墨”：浅色淡底上的深色文字（深色模式反过来是浅色文字） */
     --diff-add-fg: 158 68% 19%;
     --diff-del-fg: 0 68% 30%;
-    --border: 40 8% 88%;
-    --input: 40 8% 84%;
-    --ring: 173 62% 32%;
-    --radius: 0.5rem;
+    --border: 41 28% 86%;
+    --input: 42 23% 81%;
+    --ring: 175 84% 32%;
+    --radius: 0.75rem;
+    /* 暖色阴影（两档）：纸面与卡片共用；深色模式在 .dark 里换成墨色阴影 */
+    --shadow-sm: 0 1px 2px rgba(62, 48, 28, 0.05), 0 10px 30px rgba(62, 48, 28, 0.07);
+    --shadow-lg: 0 2px 4px rgba(62, 48, 28, 0.06), 0 24px 60px rgba(62, 48, 28, 0.12);
   }
 
   .dark {
-    --background: 200 16% 8%;
-    --foreground: 40 12% 92%;
-    --card: 200 14% 11%;
-    --card-foreground: 40 12% 92%;
-    --popover: 200 14% 11%;
-    --popover-foreground: 40 12% 92%;
-    --primary: 172 48% 52%;
-    --primary-foreground: 200 30% 8%;
-    --secondary: 200 10% 15%;
-    --secondary-foreground: 40 10% 85%;
-    --muted: 200 10% 15%;
-    --muted-foreground: 40 6% 58%;
-    --accent: 172 22% 18%;
-    --accent-foreground: 172 48% 66%;
-    --destructive: 0 62% 52%;
+    --background: 30 11% 7%;
+    --foreground: 39 28% 90%;
+    --card: 30 12% 10%;
+    --card-foreground: 39 28% 90%;
+    --popover: 30 12% 10%;
+    --popover-foreground: 39 28% 90%;
+    --primary: 172 66% 50%;
+    --primary-foreground: 30 11% 7%;
+    --secondary: 30 13% 9%;
+    --secondary-foreground: 36 12% 68%;
+    --muted: 30 13% 9%;
+    --muted-foreground: 35 8% 48%;
+    --accent: 170 35% 14%;
+    --accent-foreground: 171 77% 64%;
+    --destructive: 12 51% 55%;
     --destructive-foreground: 0 0% 100%;
     --success: 158 58% 62%;
-    --warning: 38 92% 62%;
+    --warning: 36 38% 62%;
     --diff-add-fg: 158 66% 84%;
     --diff-del-fg: 0 78% 84%;
-    --border: 200 10% 18%;
-    --input: 200 10% 22%;
-    --ring: 172 48% 45%;
+    --border: 33 11% 16%;
+    --input: 35 12% 20%;
+    --ring: 171 77% 64%;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.5), 0 24px 60px rgba(0, 0, 0, 0.5);
   }
 
   * {
@@ -74,6 +80,8 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+      'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
     font-feature-settings: 'tnum';
   }
 
@@ -90,6 +98,14 @@
    于是那些 webkit 规则（包括「横向高度归零」）从头到尾没生效过——
    表现就是「改了 CSS，App 里的横条依旧」。 */
 @layer utilities {
+  /* 纸墨感暖色阴影（两档，--shadow-* 在 :root/.dark 里各一套） */
+  .shadow-warm {
+    box-shadow: var(--shadow-sm);
+  }
+  .shadow-warm-lg {
+    box-shadow: var(--shadow-lg);
+  }
+
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--muted-foreground) / 0.28) transparent;
@@ -544,20 +560,54 @@ html.is-native *::-webkit-scrollbar:horizontal {
   object-fit: cover;
   display: block;
 }
+/* 证件照空位（纸墨感）：默认不画框、不占视觉，只在 hover / 聚焦 /
+   触屏下出现一个小幽灵按钮「+ 证件照」。
+   布局仍保留 96×128 的浮动位（导出时 visibility:hidden 占位不变，
+   见下方 exporting 注释），变的只是它画不画出来。 */
 .photo-spot .photo-empty {
-  display: flex;
-  flex-direction: column;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  border: 1.5px dashed #cbd5e1;
-  color: #94a3b8;
-  font-size: 11px;
-  background: #f8fafc;
+  gap: 2px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  color: #0f766e;
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.photo-spot:hover .photo-empty,
+.photo-spot:focus-within .photo-empty {
+  opacity: 1;
+  pointer-events: auto;
 }
 .photo-spot .photo-empty:hover {
-  border-color: #0e7490;
-  color: #0e7490;
+  border-color: #d8d1bf;
+  background: #fbfaf6;
+  color: #0f766e;
+}
+@media (hover: none) {
+  /* 触屏没有 hover：小幽灵按钮常显（只是个 10px 药丸，不再是满框虚线） */
+  .photo-spot .photo-empty {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* 侧栏变体共享的 aspect-ratio 只属于有照片的相框，不属于幽灵按钮 */
+.photo-spot[data-variant='sidebar'] .photo-empty {
+  aspect-ratio: auto;
 }
 .photo-spot .photo-chrome {
   position: absolute;
@@ -598,31 +648,42 @@ html.is-native *::-webkit-scrollbar:horizontal {
   background: #ffffff;
   color: #1f2328;
   position: relative;
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.08),
-    0 8px 32px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--shadow-lg);
 }
 
-/* 分页指示线（仅预览，导出时隐藏） */
+/* 分页指示线（仅预览，导出时隐藏）：1px 浅青虚线，不再是斜纹带。
+   标签默认移到纸外左侧（贴在灰色工作区上，不压正文）；窄屏贴回线上。 */
 .page-break-line {
   position: absolute;
   left: 0;
   right: 0;
   pointer-events: none;
-  border-top: 1px dashed rgba(14, 116, 144, 0.5);
+  border-top: 1px dashed rgba(13, 148, 136, 0.45);
 }
 .page-break-line::after {
   content: attr(data-label);
   position: absolute;
-  right: 10px;
-  top: -9px;
+  left: -64px;
+  right: auto;
+  top: -8px;
   font-size: 10px;
   line-height: 1;
-  padding: 3px 7px;
-  border-radius: 3px;
-  color: #0e7490;
-  background: rgba(207, 250, 254, 0.9);
-  font-family: system-ui, sans-serif;
+  padding: 0;
+  border-radius: 0;
+  color: #0f766e;
+  background: transparent;
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
+  white-space: nowrap;
+}
+@media (max-width: 1279px) {
+  /* 窄屏：纸外没有足够留白，标签贴回线上 */
+  .page-break-line::after {
+    left: auto;
+    right: 10px;
+    padding: 3px 7px;
+    border-radius: 3px;
+    background: rgba(231, 242, 239, 0.9);
+  }
 }
 /* 导出态：隐藏仅预览元素。
    ⚠️ 这里必须用 visibility:hidden 而不是 display:none ——
@@ -640,20 +701,16 @@ html.is-native *::-webkit-scrollbar:horizontal {
   visibility: hidden !important;
 }
 
-/* 续页顶部留白示意：分页线下方与上面同宽的浅色带。
-   导出时每页顶部真的会留出这段边距（见 lib/pagination 的 marginTop），
-   预览里画出来，避免用户以为「第 2 页会贴着上沿」 */
+/* 续页顶部留白示意：不再画斜纹带——那段留白是真实边距，留白本身就是示意，
+   不需要再用一条横贯整纸的色带强调。元素保留（分页算法仍以它标记 marginTop），
+   只是不再绘制。 */
 .page-head-margin {
   position: absolute;
   left: 0;
   right: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(14, 116, 144, 0.045) 0 4px,
-    transparent 4px 8px
-  );
-  border-bottom: 1px dashed rgba(14, 116, 144, 0.22);
+  background: transparent;
+  border-bottom: none;
 }
 
 /* 纸张观感浮层（降亮度 / 暖色纸）：叠在纸张之上，仅屏幕阅读用。
@@ -823,7 +880,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
    模板 · 简约 minimal —— 无衬线极简，黑白留白
    ============================================================ */
 .tpl-minimal {
-  --rs-accent: #111827;
+  --rs-accent: #0f766e;
   --rs-secondary: #6b7280;
   --rs-rule: #e5e7eb;
   --rs-font: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
@@ -875,16 +932,18 @@ html.is-native *::-webkit-scrollbar:horizontal {
   }
 }
 .tpl-minimal h1 {
-  font-size: 30px;
-  font-weight: 700;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 34px;
+  font-weight: 900;
   letter-spacing: -0.01em;
   color: var(--rs-accent);
   margin: 0 0 4px;
 }
 .tpl-minimal h2 {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   color: var(--rs-accent);
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
   padding-bottom: 6px;
@@ -977,7 +1036,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
    模板 · 经典 classic —— 衬线排印，传统正式
    ============================================================ */
 .tpl-classic {
-  --rs-accent: #1f3864;
+  --rs-accent: #7c2d12;
   --rs-secondary: #4b5563;
   --rs-rule: #c9d2e3;
   --rs-font: 'Noto Serif SC', Georgia, 'Times New Roman', 'Songti SC', 'SimSun', serif;
@@ -997,8 +1056,8 @@ html.is-native *::-webkit-scrollbar:horizontal {
   padding: calc(var(--rs-pad-y) * var(--rs-pyk, 1)) 60px;
 }
 .tpl-classic h1 {
-  font-size: 29px;
-  font-weight: 600;
+  font-size: 34px;
+  font-weight: 900;
   text-align: center;
   letter-spacing: 0.32em;
   text-indent: 0.32em;
@@ -1009,7 +1068,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
   text-align: center;
 }
 .tpl-classic h2 {
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--rs-accent);
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
@@ -1106,8 +1165,8 @@ html.is-native *::-webkit-scrollbar:horizontal {
    约定：Markdown 中第一个独立 `---` 之前的内容进入左侧栏
    ============================================================ */
 .tpl-modern {
-  --rs-accent: #0e7490;
-  --rs-accent-light: #22d3ee;
+  --rs-accent: #1e40af;
+  --rs-accent-light: #60a5fa;
   --rs-sidebar-bg: #10262e;
   --rs-sidebar-fg: #d7e7ea;
   --rs-rule: #e2e8f0;
@@ -1143,8 +1202,9 @@ html.is-native *::-webkit-scrollbar:horizontal {
 }
 /* 侧栏排版 */
 .tpl-modern .rs-sidebar h1 {
-  font-size: 24px;
-  font-weight: 700;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 28px;
+  font-weight: 900;
   color: #ffffff;
   margin: 0 0 4px;
   letter-spacing: 0.02em;
@@ -1156,7 +1216,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
   color: var(--rs-accent-light);
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(34, 211, 238, 0.25);
+  border-bottom: 1px solid rgba(96, 165, 250, 0.25);
 }
 .tpl-modern .rs-sidebar h3 {
   font-size: 13.5px;
@@ -1206,13 +1266,14 @@ html.is-native *::-webkit-scrollbar:horizontal {
 }
 /* 主栏排版 */
 .tpl-modern .rs-main h1 {
-  font-size: 24px;
-  font-weight: 700;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 34px;
+  font-weight: 900;
   color: #0f172a;
   margin: 0 0 6px;
 }
 .tpl-modern .rs-main h2 {
-  font-size: 14px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--rs-accent);
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
@@ -1329,8 +1390,8 @@ html.is-native *::-webkit-scrollbar:horizontal {
   padding: calc(var(--rs-pad-y) * var(--rs-pyk, 1)) 48px;
 }
 .tpl-tech h1 {
-  font-size: 30px;
-  font-weight: 700;
+  font-size: 34px;
+  font-weight: 900;
   text-align: center;
   font-variant: small-caps;
   letter-spacing: 0.04em;
@@ -1368,7 +1429,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
   color: #9ca3af;
 }
 .tpl-tech h2 {
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 700;
   font-variant: small-caps;
   letter-spacing: 0.05em;
@@ -1479,7 +1540,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
    职位行 accent 小字距、日期斜体灰、条目描述灰阶正文
    ============================================================ */
 .tpl-elegant {
-  --rs-accent: #00a388;
+  --rs-accent: #57534e;
   --rs-secondary: #5d5d5d;
   --rs-rule: #d6d3d1;
   --rs-font: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Source Han Sans SC',
@@ -1500,8 +1561,9 @@ html.is-native *::-webkit-scrollbar:horizontal {
   padding: calc(var(--rs-pad-y) * var(--rs-pyk, 1)) 54px;
 }
 .tpl-elegant h1 {
-  font-size: 30px;
-  font-weight: 700;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 34px;
+  font-weight: 900;
   letter-spacing: 0.02em;
   color: #333333;
   margin: 0 0 3px;
@@ -1535,7 +1597,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
   color: #cccccc;
 }
 .tpl-elegant h2 {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #333333;
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
@@ -1686,8 +1748,9 @@ html.is-native *::-webkit-scrollbar:horizontal {
 }
 /* 侧栏排版 */
 .tpl-sleek .rs-sidebar h1 {
-  font-size: 25px;
-  font-weight: 800;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 28px;
+  font-weight: 900;
   color: #0f172a;
   margin: 0 0 4px;
   letter-spacing: 0.02em;
@@ -1755,13 +1818,14 @@ html.is-native *::-webkit-scrollbar:horizontal {
 }
 /* 主栏排版 */
 .tpl-sleek .rs-main h1 {
-  font-size: 24px;
-  font-weight: 700;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 34px;
+  font-weight: 900;
   color: #0f172a;
   margin: 0 0 6px;
 }
 .tpl-sleek .rs-main h2 {
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 700;
   color: #0f172a;
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
@@ -1894,8 +1958,9 @@ html.is-native *::-webkit-scrollbar:horizontal {
   padding: calc(var(--rs-pad-y) * var(--rs-pyk, 1)) 52px;
 }
 .tpl-business h1 {
-  font-size: 27px;
-  font-weight: 800;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 34px;
+  font-weight: 900;
   letter-spacing: 0.02em;
   color: #1f2328;
   margin: 0 0 4px;
@@ -1929,7 +1994,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
   color: #d1d5db;
 }
 .tpl-business h2 {
-  font-size: 15.5px;
+  font-size: 20px;
   font-weight: 700;
   color: #1f2328;
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
@@ -2069,8 +2134,9 @@ html.is-native *::-webkit-scrollbar:horizontal {
   background: var(--rs-accent);
   color: #fff;
   text-align: center;
-  font-size: 25px;
-  font-weight: 800;
+  font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+  font-size: 34px;
+  font-weight: 900;
   letter-spacing: 0.05em;
   padding: 14px 16px;
   margin: 0 0 16px;
@@ -2107,7 +2173,7 @@ html.is-native *::-webkit-scrollbar:horizontal {
 }
 /* 节标题基础样式（编辑器画布：PM DOM 无 .h2-inner 锚点，按普通标题渲染） */
 .tpl-pill h2 {
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 700;
   color: #333;
   margin: calc(var(--rs-h2t) * var(--rs-h2tk, 1)) 0 calc(var(--rs-h2b) * var(--rs-h2bk, 1));
@@ -2358,6 +2424,15 @@ html.is-native *::-webkit-scrollbar:horizontal {
 }
 .bubble-toolbar.stack .bt-row {
   flex-wrap: wrap;
+}
+
+/* ============================================================
+   日期统一等宽 11px（JetBrains Mono）
+   后声明、同特异度，盖过各模板 .entry-date 的字号设定。
+   ============================================================ */
+.resume-paper .entry-date {
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
 }
 
 /* ============================================================

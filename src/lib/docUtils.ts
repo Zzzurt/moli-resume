@@ -93,3 +93,40 @@ export function docFirstLine(raw: string): string | null {
   }
   return null
 }
+
+/**
+ * 卡片两行摘要：跳过首个标题（那是姓名，缩略图里已经能看到），
+ * 取其后第一个非空段落；没有段落时取第一个列表项。
+ * 旧 Markdown 同理：跳过首个标题行。
+ */
+export function docSummary(raw: string): string | null {
+  const doc = parseDoc(raw)
+  if (doc) {
+    const nodes = topNodes(doc)
+    const start = nodes[0]?.type === 'heading' ? 1 : 0
+    for (let i = start; i < nodes.length; i++) {
+      if (nodes[i].type === 'paragraph') {
+        const text = nodeText(nodes[i]).trim()
+        if (text) return text
+      }
+    }
+    for (let i = start; i < nodes.length; i++) {
+      if (nodes[i].type === 'bulletList' || nodes[i].type === 'orderedList') {
+        const text = nodeText(nodes[i]).trim()
+        if (text) return text
+      }
+    }
+    return null
+  }
+  let skippedHeading = false
+  for (const line of raw.split('\n')) {
+    const t = line.trim()
+    if (!t) continue
+    if (!skippedHeading && /^#+\s/.test(t)) {
+      skippedHeading = true
+      continue
+    }
+    return t.replace(/^#+\s*/, '').replace(/^[-*]\s*/, '').replace(/^\d+\.\s*/, '')
+  }
+  return null
+}
