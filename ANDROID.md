@@ -6,7 +6,7 @@ Web 端（`src/`）通过 Capacitor 6 套壳为原生 Android App。**纯本地�
 |---|---|
 | 应用名 | 墨历 |
 | applicationId | `com.moli.resume` |
-| 版本 | versionCode 2 / versionName 1.0.0 |
+| 版本 | versionCode 6 / versionName 1.0.4 |
 | minSdk / targetSdk | 24 (Android 7.0+) / 35 |
 
 ---
