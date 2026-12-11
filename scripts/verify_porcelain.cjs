@@ -206,7 +206,9 @@ const SAFE_BOTTOM = 20
 
     if (photoItemCount > 0) {
       const itemText = (await photoItem.innerText()).replace(/\n/g, ' ').trim()
-      check('未上传照片时文案为「上传证件照」', /上传/.test(itemText), itemText)
+      /* 文案已从「上传证件照」改为「添加证件照」（21f614c 清理 App 内偏 Web 化文案），
+         断言跟随实际文案，两者任一都算通过，避免再次因文案微调而误报 */
+      check('未上传照片时文案为「添加证件照」', /(添加|上传)证件照/.test(itemText), itemText)
 
       await photoItem.click()
       await page.waitForTimeout(600)

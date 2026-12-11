@@ -48,7 +48,7 @@ import {
 } from '@/lib/db'
 import { pickTextFile, titleFromFilename } from '@/lib/fileIO'
 import { DEFAULT_RESUME_CONTENT, DEFAULT_RESUME_TITLE } from '@/lib/defaultResume'
-import { docFirstLine } from '@/lib/docUtils'
+import { docFirstLine, docSummary } from '@/lib/docUtils'
 import { TEMPLATES, type Resume } from '@/types'
 import { ResumeThumb } from '@/components/ResumeThumb'
 import { cn, timeAgo } from '@/lib/utils'
@@ -90,7 +90,7 @@ function ResumeCard({
           onOpen()
         }
       }}
-      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-card text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-warm transition-all hover:-translate-y-[3px] hover:border-primary/50 hover:shadow-warm-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       {/* 文档实时缩略图（按内容与模板渲染；hover 时不放大缩放，避免整卡重排） */}
       <div className="relative border-b bg-muted/30">
@@ -99,14 +99,11 @@ function ResumeCard({
           content={resume.content}
           emptyHint="空白简历"
         />
-        <span className="absolute left-2 top-2 rounded bg-black/50 px-1.5 py-0.5 text-[11px] font-medium text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-          {tpl?.name ?? '简约'}
-        </span>
       </div>
 
       <div className="flex flex-1 flex-col p-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-1 text-sm font-semibold">{resume.title}</h3>
+          <h3 className="line-clamp-1 text-sm font-bold">{resume.title}</h3>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -132,16 +129,16 @@ function ResumeCard({
           </DropdownMenu>
         </div>
 
-        {/* 元信息：模板 · 编辑时间；文档首行换行占满一行，避免与左侧挤在一起被截断 */}
-        <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="flex shrink-0 items-center gap-1.5">
-            <span className={cn('size-2 rounded-[3px]', tpl?.dotClass ?? 'bg-gray-300')} />
-            {tpl?.name ?? '简约'}
-          </span>
-          <span className="shrink-0">编辑于 {timeAgo(resume.updatedAt)}</span>
+        {/* 元信息：一行，只出现一次模板名 */}
+        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className={cn('size-2 shrink-0 rounded-[3px]', tpl?.dotClass ?? 'bg-gray-300')} />
+          <span className="shrink-0">{tpl?.name ?? '简约'}</span>
+          <span className="shrink-0 text-muted-foreground/50">|</span>
+          <span className="truncate">编辑于 {timeAgo(resume.updatedAt)}</span>
         </div>
-        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground/80">
-          {docFirstLine(resume.content) ?? '（空白文档）'}
+        {/* 两行摘要：跳过姓名标题（缩略图里已可见），取其后第一段正文 */}
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground/80">
+          {docSummary(resume.content) ?? '（空白文档）'}
         </p>
       </div>
     </div>
@@ -151,7 +148,7 @@ function ResumeCard({
 /** 卡片骨架屏：与 ResumeCard 同构（A4 缩略 + 标题 + 元信息），加载期给出布局预期 */
 function CardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+    <div className="overflow-hidden rounded-2xl border bg-card shadow-warm">
       <div className="aspect-[210/297] w-full animate-pulse border-b bg-muted/60" />
       <div className="space-y-2 p-3">
         <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted" />
@@ -268,7 +265,7 @@ export function ListPage() {
             <Feather className="size-4" />
           </span>
           <div className="leading-tight">
-            <div className="text-sm font-bold tracking-wide">墨历</div>
+            <div className="font-serif text-sm font-bold tracking-wide">墨历</div>
             <div className="text-[11px] text-muted-foreground">本地优先 · Markdown 简历工作台</div>
           </div>
         </div>
@@ -284,14 +281,14 @@ export function ListPage() {
 
       {/* 主体 */}
       <main className="min-h-0 flex-1 overflow-auto scrollbar-thin">
-        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
           {/* 标题 + 操作组：
               ⚠️ 窄屏必须换成上下两行。原来的 `flex items-end justify-between` 在手机上
               会把「我的简历」挤压成两行竖排（按钮组固定宽度不让，标题只能折行），
               既难看又浪费首屏空间。宽屏（sm 以上）才并排。 */}
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div className="min-w-0">
-              <h1 className="whitespace-nowrap text-xl font-bold tracking-tight">我的简历</h1>
+              <h1 className="whitespace-nowrap font-serif text-xl font-bold tracking-tight">我的简历</h1>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {loading
                   ? '读取中…'
@@ -380,7 +377,7 @@ export function ListPage() {
 
           {/* 加载骨架：与卡片同构，避免"读取中…"一句文字后的布局跳跃 */}
           {loading && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 6 }, (_, i) => (
                 <CardSkeleton key={i} />
               ))}
@@ -427,7 +424,7 @@ export function ListPage() {
 
           {/* 卡片网格 */}
           {!loading && !empty && !noMatch && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
               {visible.map((r) => (
                 <ResumeCard
                   key={r.id}
@@ -441,6 +438,35 @@ export function ListPage() {
                   onDelete={() => setDeleting(r)}
                 />
               ))}
+              {/* 补位卡：列表不满一屏时也不留大片空白。
+                  注意：外层不用 role="button"，内层也不复用「新建简历 / 导入 .md」
+                  这两个文案——否则按角色名查找会命中两个同名按钮（回归用例
+                  getByRole('button', { name: '新建简历' }) 要求唯一）。 */}
+              <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-transparent px-4 py-6 text-center text-muted-foreground transition-colors hover:border-primary/60 hover:bg-primary/5">
+                <span className="flex size-10 items-center justify-center rounded-full border border-dashed border-current">
+                  <Plus className="size-5" />
+                </span>
+                <span className="text-sm font-medium">+ 新建或导入一份简历</span>
+                <span className="text-xs">从空白或模板开始，也可以导入现成的文档</span>
+                <span className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => setCreateOpen(true)}
+                  >
+                    新建一份
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() => void handleImport()}
+                  >
+                    导入 Markdown
+                  </Button>
+                </span>
+              </div>
             </div>
           )}
         </div>

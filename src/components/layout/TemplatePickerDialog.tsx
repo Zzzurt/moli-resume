@@ -50,7 +50,7 @@ export function TemplatePickerDialog({
                 onOpenChange(false)
               }}
               className={cn(
-                'overflow-hidden rounded-lg border text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md',
+                'overflow-hidden rounded-2xl border text-left shadow-warm transition-all hover:-translate-y-[3px] hover:shadow-warm-lg',
                 template === t.id
                   ? 'border-primary ring-1 ring-primary'
                   : 'border-border hover:border-primary/60'

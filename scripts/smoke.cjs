@@ -179,7 +179,7 @@ async function main() {
 
   try {
     /* 2f. 历史版本：列表有快照 → 恢复成功 */
-    await page.getByRole('button', { name: '文件' }).click()
+    await page.getByTestId('header-more').click()
     await page.getByRole('menuitem', { name: '历史版本' }).click()
     const restoreBtns = page.getByRole('button', { name: '恢复' })
     await restoreBtns.first().waitFor({ timeout: 5000 })
@@ -194,7 +194,7 @@ async function main() {
 
   try {
     /* 2g. 长图 PNG 导出 */
-    await page.getByRole('button', { name: '文件' }).click()
+    await page.getByTestId('header-more').click()
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 60000 }),
       page.getByRole('menuitem', { name: /导出长图 PNG/ }).click(),
@@ -290,7 +290,7 @@ async function main() {
   try {
     /* 2j. 状态栏页数：单页只报单页信息（可能是「1 页」/「已撑满至 1 页」/「未满页 · 填充 N%」，
        短内容被智能一页舒展后不再是纯「1 页」）；超长内容显示多页警告 */
-    const shortBar = (await page.locator('[data-testid="editor-toolbar"]').textContent()) || ''
+    const shortBar = (await page.locator('[data-testid="editor-statusbar"]').textContent()) || ''
     if (!/1 页|未满页/.test(shortBar)) throw new Error(`单页状态栏文案异常：${shortBar}`)
     if (/内容 \d+ 页/.test(shortBar)) throw new Error('短内容不应出现多页警告')
     ok('statusbar page count (single page)')
@@ -390,7 +390,8 @@ async function main() {
     await p2.locator('.editor-canvas').waitFor({ timeout: 10000 })
     /* 等简历内容真正渲染（锚点文本在编辑器/预览出现），而非仅纸张就绪 */
     await p2.getByText('主导营销活动搭建平台重构').first().waitFor({ timeout: 10000 })
-    await p2.getByRole('button', { name: 'JD 匹配' }).click()
+    await p2.getByRole('button', { name: 'AI 助手' }).click()
+    await p2.getByRole('menuitem', { name: 'JD 匹配' }).click()
     const jdInput = p2.getByTestId('jd-input')
     await jdInput.waitFor({ timeout: 5000 })
     if (!(await p2.getByTestId('jd-run').isDisabled())) throw new Error('run should be disabled when JD empty')
@@ -565,7 +566,7 @@ async function main() {
     await p4.goto(`${BASE}/#/resume/${printId}`)
     await p4.reload()
     await p4.locator('.editor-canvas').waitFor({ timeout: 10000 })
-    await p4.getByRole('button', { name: '文件' }).click()
+    await p4.getByTestId('header-more').click()
     await p4.getByRole('menuitem', { name: /导出文字版 PDF/ }).click()
     await p4.waitForTimeout(400)
     if ((await p4.locator('[data-print-sheet]').count()) !== 0)
@@ -581,7 +582,8 @@ async function main() {
     /* 2m-5. 排版档位：设置 → 切「紧凑」→ 编辑器画布与预览纸张挂 layout-compact → 恢复标准 */
     await page.goto(`${BASE}/#/resume/${scrollId}`)
     await page.locator('.editor-canvas').waitFor({ timeout: 10000 })
-    await page.getByRole('button', { name: '设置' }).click()
+    await page.getByTestId('header-more').click()
+    await page.getByRole('menuitem', { name: '设置', exact: true }).click()
     await page.getByTestId('layout-compact').waitFor({ timeout: 5000 })
     await page.getByTestId('layout-compact').click()
     await page.waitForTimeout(600)
@@ -599,7 +601,8 @@ async function main() {
 
   try {
     /* 2m-6. AI 多配置档：保存两套配置 → 下拉出现 → 切换 → 字段回填闭环 */
-    await page.getByRole('button', { name: '设置' }).click()
+    await page.getByTestId('header-more').click()
+    await page.getByRole('menuitem', { name: '设置', exact: true }).click()
     await page.getByTestId('ai-profile-save').waitFor({ timeout: 5000 })
     if ((await page.getByTestId('ai-profile-select').count()) !== 0)
       throw new Error('select should not exist before saving first profile')
@@ -628,10 +631,10 @@ async function main() {
 
   try {
     /* 2m-7. Word（.docx）导出：文件菜单 → 下载 blod */
-    /* 确保设置弹窗已关闭（前用例 Escape），避免遮挡顶栏「文件」按钮 */
+    /* 确保设置弹窗已关闭（前用例 Escape），避免遮挡顶栏「更多」按钮 */
     await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
-    await page.getByRole('button', { name: '文件' }).click()
+    await page.getByTestId('header-more').click()
     const [dl] = await Promise.all([
       page.waitForEvent('download', { timeout: 60000 }),
       page.getByRole('menuitem', { name: /导出 Word/ }).click(),
@@ -696,8 +699,11 @@ async function main() {
       await np.getByRole('menuitem', { name: /^模板/ }).waitFor({ timeout: 3000 })
       await np.getByRole('menuitem', { name: /导出 Word/ }).waitFor({ timeout: 3000 })
       await np.keyboard.press('Escape')
-      /* 编辑器工具条「更多」含语法检查 / JD 匹配 */
+      /* 编辑器工具条「更多」只剩源码模式；语法检查 / JD 匹配已并入 AI 助手 */
       await np.getByTestId('editor-more').click()
+      await np.getByRole('menuitem', { name: '源码模式' }).waitFor({ timeout: 3000 })
+      await np.keyboard.press('Escape')
+      await np.getByRole('button', { name: 'AI 助手' }).click()
       await np.getByRole('menuitem', { name: '语法检查' }).waitFor({ timeout: 3000 })
       await np.getByRole('menuitem', { name: /JD 匹配/ }).waitFor({ timeout: 3000 })
       await np.keyboard.press('Escape')
@@ -770,7 +776,8 @@ async function main() {
     await page.goto(`${BASE}/#/resume/${toneId}`)
     await page.reload()
     await page.locator('.editor-canvas').waitFor({ timeout: 10000 })
-    await page.getByRole('button', { name: '设置' }).click()
+    await page.getByTestId('header-more').click()
+    await page.getByRole('menuitem', { name: '设置', exact: true }).click()
     await page.getByTestId('paper-dim').waitFor({ timeout: 5000 })
     await page.getByTestId('paper-dim').click()
     await page.waitForTimeout(400)
@@ -888,7 +895,7 @@ async function main() {
     const [mdDl] = await Promise.all([
       page.waitForEvent('download', { timeout: 30000 }),
       (async () => {
-        await page.getByRole('button', { name: '文件' }).click()
+        await page.getByTestId('header-more').click()
         await page.getByRole('menuitem', { name: /导出 \.md/ }).click()
       })(),
     ])

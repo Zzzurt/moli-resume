@@ -125,6 +125,12 @@ export function ResumeThumb({
           </div>
         </div>
       )}
+      {/* 底部渐隐：44px（桌面）/ 32px（手机），把裁切藏进渐变里，
+          不再出现「一行字被卡片底边从中间横切」。 */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent sm:h-11"
+      />
     </div>
   )
 }

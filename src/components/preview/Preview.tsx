@@ -135,7 +135,7 @@ export function Preview({
     fit: boolean
     overflow: boolean
     fill: number
-  }>({ scale: 1, fit: false, overflow: false, fill: 1 })
+  }>({ scale: 1, fit: false, overflow: false, fill: 0 })
   /** 量尺分身上一次定格的状态（档类 + 该档高度）：快速路径用它判断"决策是否会变" */
   const lastMeasureRef = useRef<{ h: number; cls: string } | null>(null)
   const wasOverflowRef = useRef(false)
@@ -222,7 +222,7 @@ export function Preview({
       wasOverflowRef.current = false
       setDensity(0)
       setExpand(0)
-      setFitState({ scale: 1, fit: false, overflow: false, fill: 1 })
+      setFitState({ scale: 1, fit: false, overflow: false, fill: 0 })
       return
     }
     const SCALE_STEP = 0.02
@@ -278,6 +278,10 @@ export function Preview({
     }
 
     const decide = () => {
+      /* 隐藏时不量：窄屏「编辑」标签下预览面板 display:none，量尺分身没有
+         布局盒，scrollHeight 恒为 0，会量出 fill 0 并提交一个假决策。
+         直接返回；面板切回可见时 ResizeObserver 会再触发 decide。 */
+      if (el.offsetWidth === 0) return
       /* ⚠️ 这里**不能**用「分身高度未变」做快速路径。
          历史 bug：快速路径比较的是 `el.scrollHeight`（当前 DOM 高度）
          与上次记录值，但分身的高度受我们临时改宽度/挂档的影响，
@@ -726,8 +730,10 @@ export function Preview({
   /** 内容层是否正在被等比缩放（压缩或放大都算），决定是否给内容层加 transform */
   const fitActive = smartOnePage && contentFit.fit && Math.abs(contentFit.scale - 1) > 0.001
 
-  /* 页面度量上报：状态栏实时页数 / 撑满程度 / 导出超页检测的数据源 */
+  /* 页面度量上报：状态栏实时页数 / 撑满程度 / 导出超页检测的数据源。
+     纸张隐藏时不上报：0 高度量出的 fill 0 会覆盖掉之前量好的真实值。 */
   useEffect(() => {
+    if (paperRef.current && paperRef.current.offsetWidth === 0) return
     onMetrics?.({
       pageCount,
       density,
